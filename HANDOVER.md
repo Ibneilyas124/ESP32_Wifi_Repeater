@@ -1,6 +1,6 @@
 # WIFI REPEATER HANDOVER v3 (FINAL) - ESP32 NAT Repeater (Sarfraz Qureshi / "IBN E ILYAS Technologies")
 
-Tayyar: 2026-11-12 (update 2026-11-13: failed login log) | FW_VERSION "2.1.0" | Online-update build number FW_BUILD (workflow "Stamp build number" se)
+Tayyar: 2026-11-12 (update 2026-11-13: failed login log; 2026-12-02: whitelist Edit button) | FW_VERSION "2.1.0" | Online-update build number FW_BUILD (workflow "Stamp build number" se)
 Source: v2 handover + 2026-11-11/12 ka poora chat. Jis cheez ko Claude ne khud nahi dekha uske saamne "(Sarfraz ne confirm kiya)" ya "(unverified)" likha hai.
 
 **HEAD commit:** yeh file likhte waqt Claude ko aakhri commit ka hash pata nahi (router panel commit, `4d741bb` ke baad). Naye chat mein `git log -3 --oneline` se dekho.
@@ -188,7 +188,7 @@ Sab Sarfraz ne device par chala kar confirm kiya, jahan likha ho "Claude ne dekh
 
 ## 6. FEATURES (mukammal list)
 
-Huawei-style design (login, admin, tools), Connected Devices (DHCP hostname, UA brand/model/OS, OUI vendor, first seen, ab Android version DHCP option 60 se, device label), OTA manual upload (/api/ota, ota_0 0x20000 + ota_1 0x200000, rollback), **Online update (GitHub)**, guest "Request access" (Home par `#reqList`), Whitelist + schedule, Website Block List, Failover backup upstream + primary-return, One-Click Diagnosis, Config Export/Import (file se, blocklist shamil), Repeater Management panel (router click), factory reset (driver WiFi bhi saaf), upstream offline red status, Failed Login Attempts log. Tafseel purani handover / FEATURES.md mein.
+Huawei-style design (login, admin, tools), Connected Devices (DHCP hostname, UA brand/model/OS, OUI vendor, first seen, ab Android version DHCP option 60 se, device label), OTA manual upload (/api/ota, ota_0 0x20000 + ota_1 0x200000, rollback), **Online update (GitHub)**, guest "Request access" (Home par `#reqList`), Whitelist + schedule, Website Block List, Failover backup upstream + primary-return, One-Click Diagnosis, Config Export/Import (file se, blocklist shamil), Repeater Management panel (router click), factory reset (driver WiFi bhi saaf), upstream offline red status, Failed Login Attempts log, Connection History, 5 upstream networks, Remote admin switch, Whitelist Edit button. Tafseel purani handover / FEATURES.md mein.
 
 ---
 
@@ -211,7 +211,7 @@ Per-device download count; Telegram alert; Google Drive backup; AI chat page; Et
 
 ## 9. WEB UI AUR API
 
-Admin APIs (login zaroori): /api/status /api/whitelist (add/remove/label) /api/settings /api/wifi /api/usage /api/speedhistory /api/kick /api/reboot /api/factory_reset /api/config/export /api/config/import /api/logout /api/me /api/ota /api/blocklist /api/requests /api/update /api/update/start. Bina login: /api/request, /api/speedhistory. Tools: /api/scan(+/start) /api/deauth /api/ping /api/speed /api/upspeed /api/diag(+/start). `require_session_api(req)` har login-wala handler ki pehli line; helpers `send_result`, `send_json`, `restart_soon`, `read_body`.
+Admin APIs (login zaroori): /api/status /api/whitelist (add/remove/label/edit) /api/settings /api/wifi /api/usage /api/speedhistory /api/kick /api/reboot /api/factory_reset /api/config/export /api/config/import /api/logout /api/me /api/ota /api/blocklist /api/requests /api/update /api/update/start. Bina login: /api/request, /api/speedhistory. Tools: /api/scan(+/start) /api/deauth /api/ping /api/speed /api/upspeed /api/diag(+/start). `require_session_api(req)` har login-wala handler ki pehli line; helpers `send_result`, `send_json`, `restart_soon`, `read_body`.
 `/api/status` mein ab: fw, sta_connected, sta_ip, uptime_s, free_heap, sta_ssid, on_backup, sta_ssid2, ap_ip, clients[{mac,ip,name,vendor,model,first_ago_s,conn_s,os,brand,rssi,authorized}], whitelist, session_uptime_s, discon_total, discon_log, fail_log[{ip,mac,dev,model,brand,os,vendor,pw,cnt,ts,ago_s}]. (Build number `cur` sirf `/api/update` mein hai; `/api/status` mein nahi. Chahein to status mein jod sakte hain.)
 `/api/update` states: 0 idle, 1 checking, 2 available, 3 up to date, 4 installing, 5 done, 6 error.
 
@@ -255,7 +255,9 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 
 **Update ka device par tareeqa:** Admin > Advanced > Firmware Update > "Check for update" > "Update now" (~30 sec, reconnect) > dobara Check: "Up to date (build #N)".
 
-**Aakhri CHECKPOINT (2026-11-13):** "Failed login log (waqt/naam/MAC/IP/password, NVS, 24h) device par confirm (Sarfraz); 24h auto-delete test baqi. Pichhla: Router click panel + grey dot reboot push, device par perfect (Sarfraz). Online update, diagnosis fix, Android 11, device label, backup file, reset+esp_wifi_restore, red offline sab device par confirm. Khule: subnet overlap fix, hardware reset check, rollback test, docs update. Naye commits ka Actions green API se unverified."
+**Aakhri CHECKPOINT (2026-12-02):** Sync check (Claude ne dekha): HEAD build-150 tha, origin ke saath sync, Actions API se HEAD `success`, latest release build-150. Phir whitelist Edit button bana (section 16), device par Sarfraz ne confirm kiya. Naye features ke device tests BAQI: Connection History (3.10/section 5 test 7), 5 upstream networks (14), Remote admin switch (15), plus free_heap napna (`192.168.4.1/api/status`). Khule masle wahi: subnet overlap (4.1), rollback test, hardware BOOT reset, labels export, SNTP sirf aik baar, docs (FEATURES/FLASH_AND_TEST/README), battery indicator (13).
+
+**Pichhla CHECKPOINT (2026-11-13):** "Failed login log (waqt/naam/MAC/IP/password, NVS, 24h) device par confirm (Sarfraz); 24h auto-delete test baqi. Pichhla: Router click panel + grey dot reboot push, device par perfect (Sarfraz). Online update, diagnosis fix, Android 11, device label, backup file, reset+esp_wifi_restore, red offline sab device par confirm. Khule: subnet overlap fix, hardware reset check, rollback test, docs update. Naye commits ka Actions green API se unverified."
 
 ---
 
@@ -292,9 +294,10 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 
 ---
 
-## 16. WHITELIST EDIT BUTTON (2026-12-02) - bana, device test BAQI
+## 16. WHITELIST EDIT BUTTON (2026-12-02) - bana, device par kaam kiya (Sarfraz ne confirm kiya)
 - Maqsad: whitelist device ka Naam / MAC / Limit / Hours delete kiye bina badalna (pehle remove+add se phone kuch der blacklist ho jata tha).
 - Code (`main/main.c`, `whitelist_post_handler`): `/api/whitelist` mein `action:"edit"` {old_mac, mac, name, limit_kbps, sched}. Naya URI handler nahi (`max_uri_handlers` 36 wahi). MAC badle to pehle naya entry `whitelist_add`, phir purana `whitelist_remove` (beech mein phone blacklist nahi). Sirf naam/limit/hours badlein to `whitelist_add` (andar remove+add, kuch ms ka gap - andaza). Add fail ho to heap snapshot se purani list wapas. Naya MAC pehle se list mein ho to error.
 - UI (`main/admin.html`): whitelist row par **Edit** button -> upar ke add-form mein values bharti hain, button "Save Changes" + Cancel (`wlEditOld`, `editWl`, `cancelWlEdit`; `addMac` edit mode mein `action:"edit"` bhejta hai).
 - Limits: entry list ke aakhir mein chali jati hai; device label MAC se juda hai (MAC badle to label dobara); usage stats purane MAC ke saath rahe; MAC badalne par agar phone abhi purane MAC se connected ho to uska internet band ho jata hai. Edit button ki CSS spacing dekhi nahi (unverified).
-- Tests: naam badlo (phone ka internet chalta rahe); limit/hours badlo; MAC badlo; maujooda MAC dobara dalo -> error; Cancel; reboot ke baad edit barqarar; config export mein naya naam.
+- Device par (Sarfraz ne kaha "kaam kar gaya"): Edit se whitelist device ka naam/MAC badalna chalta hai, delete karke dobara lagane ki zaroorat nahi. Alag alag test (limit/hours, duplicate MAC error, MAC badalne par label, reboot ke baad) ka tafseeli nateeja Sarfraz ne nahi bataya (unverified). Edit button ki CSS spacing par koi shikayat nahi aayi.
+- Tests (jo tafseel se baqi): naam badlo (phone ka internet chalta rahe); limit/hours badlo; MAC badlo; maujooda MAC dobara dalo -> error; Cancel; reboot ke baad edit barqarar; config export mein naya naam.
