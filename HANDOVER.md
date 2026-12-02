@@ -289,3 +289,12 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - **Dobara ON sirf repeater ke apne WiFi (192.168.4.1/admin) se.** Remote se nahi ho sakta.
 - **Unverified (andaze):** `validate_setting` mein `remote_admin` guest_filter wali bool branch se validate hota hai (branch ka poora code dekha nahi); IPv6 non-mapped address par gate allow karta hai; agar `s_sta_ip` badle to naya IP check hota hai (DHCP badalne par bhi theek).
 - Tests: Settings mein remote_admin 0, Save -> reboot -> upstream IP se admin band, 192.168.4.1/admin khulta hai; 1 karke upstream IP se dobara khulta hai; export file mein `remote_admin`; factory reset par default ON.
+
+---
+
+## 16. WHITELIST EDIT BUTTON (2026-12-02) - bana, device test BAQI
+- Maqsad: whitelist device ka Naam / MAC / Limit / Hours delete kiye bina badalna (pehle remove+add se phone kuch der blacklist ho jata tha).
+- Code (`main/main.c`, `whitelist_post_handler`): `/api/whitelist` mein `action:"edit"` {old_mac, mac, name, limit_kbps, sched}. Naya URI handler nahi (`max_uri_handlers` 36 wahi). MAC badle to pehle naya entry `whitelist_add`, phir purana `whitelist_remove` (beech mein phone blacklist nahi). Sirf naam/limit/hours badlein to `whitelist_add` (andar remove+add, kuch ms ka gap - andaza). Add fail ho to heap snapshot se purani list wapas. Naya MAC pehle se list mein ho to error.
+- UI (`main/admin.html`): whitelist row par **Edit** button -> upar ke add-form mein values bharti hain, button "Save Changes" + Cancel (`wlEditOld`, `editWl`, `cancelWlEdit`; `addMac` edit mode mein `action:"edit"` bhejta hai).
+- Limits: entry list ke aakhir mein chali jati hai; device label MAC se juda hai (MAC badle to label dobara); usage stats purane MAC ke saath rahe; MAC badalne par agar phone abhi purane MAC se connected ho to uska internet band ho jata hai. Edit button ki CSS spacing dekhi nahi (unverified).
+- Tests: naam badlo (phone ka internet chalta rahe); limit/hours badlo; MAC badlo; maujooda MAC dobara dalo -> error; Cancel; reboot ke baad edit barqarar; config export mein naya naam.

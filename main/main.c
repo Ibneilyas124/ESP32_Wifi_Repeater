@@ -2753,6 +2753,48 @@ static esp_err_t whitelist_post_handler(httpd_req_t *req) {
                 ok = false;
                 err = "whitelist is full";
             }
+        } else if (strcmp(action->valuestring, "edit") == 0) {
+            cJSON *om = cJSON_GetObjectItem(j, "old_mac");
+            uint8_t o6[6];
+            if (!cJSON_IsString(om) || !parse_mac(om->valuestring, o6)) {
+                ok = false;
+                err = "old MAC is invalid";
+            } else {
+                char onorm[18];
+                snprintf(onorm, sizeof(onorm), "%02X:%02X:%02X:%02X:%02X:%02X", o6[0], o6[1], o6[2], o6[3], o6[4], o6[5]);
+                cJSON *elimit = cJSON_GetObjectItem(j, "limit_kbps");
+                int elim = cJSON_IsNumber(elimit) ? elimit->valueint : 0;
+                cJSON *esc = cJSON_GetObjectItem(j, "sched");
+                const char *escs = cJSON_IsString(esc) ? esc->valuestring : "";
+                int esa, esb;
+                char tmpn[64];
+                if (escs[0] && !sched_parse(escs, &esa, &esb)) {
+                    ok = false;
+                    err = "time window must look like 2000-2300";
+                } else if (!whitelist_get_name(onorm, tmpn, sizeof(tmpn))) {
+                    ok = false;
+                    err = "device not found in whitelist";
+                } else if (strcmp(onorm, norm) != 0 && whitelist_get_name(norm, tmpn, sizeof(tmpn))) {
+                    ok = false;
+                    err = "that MAC is already in the whitelist";
+                } else {
+                    char *snap = malloc(WL_BUF);
+                    if (!snap) {
+                        ok = false;
+                        err = "out of memory";
+                    } else {
+                        whitelist_get(snap, WL_BUF);
+                        if (!whitelist_add(norm, cJSON_IsString(name) ? name->valuestring : "", elim, escs)) {
+                            whitelist_set(snap);
+                            ok = false;
+                            err = "whitelist is full";
+                        } else if (strcmp(onorm, norm) != 0) {
+                            whitelist_remove(onorm);
+                        }
+                        free(snap);
+                    }
+                }
+            }
         } else if (strcmp(action->valuestring, "remove") == 0) {
             whitelist_remove(norm);
         } else if (strcmp(action->valuestring, "label") == 0) {

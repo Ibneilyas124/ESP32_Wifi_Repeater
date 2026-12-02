@@ -359,7 +359,7 @@ footer{height:38px;line-height:38px;text-align:center;background:#e9eef4;border-
       
       <div id="wlList"></div>
       <div class="frow wl"><input id="newmac" placeholder="AA:BB:CC:DD:EE:FF"><input id="newname" placeholder="Name"><input id="newlimit" type="number" placeholder="Limit Kbps"><input id="newsched" placeholder="Hours e.g. 2000-2300"></div>
-      <div class="btnrow"><button onclick="addMac()">Add to Whitelist</button><span class="msg" id="wlMsg"></span></div>
+      <div class="btnrow"><button id="wlAddBtn" onclick="addMac()">Add to Whitelist</button><button id="wlCancelBtn" onclick="cancelWlEdit()" style="display:none">Cancel</button><span class="msg" id="wlMsg"></span></div>
     </div></details>
 
     <details class="sec" id="d-block"><summary>Website Block List</summary><div class="body">
@@ -587,6 +587,10 @@ async function refreshStatus(){
         var rb=el('button',{'class':'ghost small'},'Remove');
         rb.onclick=(function(mac){ return function(){ removeMac(mac); }; })(w.mac);
         row.appendChild(rb);
+        var eb=el('button',{'class':'ghost small'},'Edit');
+        eb.style.marginRight='6px';
+        eb.onclick=(function(w){ return function(){ editWl(w); }; })(w);
+        row.insertBefore(eb,rb);
         wl.appendChild(row);
       });
     }
@@ -603,14 +607,29 @@ async function refreshStatus(){
 }
 
 /* ---------------- WHITELIST actions ---------------- */
+var wlEditOld=null;
+function editWl(w){
+  wlEditOld=w.mac;
+  $('newmac').value=w.mac; $('newname').value=w.name||''; $('newlimit').value=w.limit_kbps||''; $('newsched').value=w.sched||'';
+  $('wlAddBtn').textContent='Save Changes'; $('wlCancelBtn').style.display='';
+  $('wlMsg').textContent='Editing '+w.mac+' - change what you need, then press Save Changes.';
+  $('d-wl').open=true; $('newmac').scrollIntoView({behavior:'smooth',block:'center'}); $('newname').focus();
+}
+function cancelWlEdit(){
+  wlEditOld=null;
+  $('newmac').value=''; $('newname').value=''; $('newlimit').value=''; $('newsched').value='';
+  $('wlAddBtn').textContent='Add to Whitelist'; $('wlCancelBtn').style.display='none'; $('wlMsg').textContent='';
+}
 async function addMac(){
   var m=$('newmac').value.trim(); if(!m){ $('wlMsg').textContent='Enter a MAC address first.'; return; }
   var n=$('newname').value.trim();
   var lim=parseInt($('newlimit').value)||0;
-  var j=await post('/api/whitelist',{action:'add',mac:m,name:n,limit_kbps:lim,sched:($('newsched').value||'').trim()});
+  var wasEdit=!!wlEditOld;
+  var sch=($('newsched').value||'').trim();
+  var j=await post('/api/whitelist', wasEdit ? {action:'edit',old_mac:wlEditOld,mac:m,name:n,limit_kbps:lim,sched:sch} : {action:'add',mac:m,name:n,limit_kbps:lim,sched:sch});
   if(!j){ return; }
   if(j.ok===false){ $('wlMsg').textContent=j.error; return; }
-  $('newmac').value=''; $('newname').value=''; $('newlimit').value=''; $('newsched').value=''; $('wlMsg').textContent='Added.';
+  $('newmac').value=''; $('newname').value=''; $('newlimit').value=''; $('newsched').value=''; $('wlMsg').textContent=wasEdit?'Saved.':'Added.'; wlEditOld=null; $('wlAddBtn').textContent='Add to Whitelist'; $('wlCancelBtn').style.display='none';
   refreshStatus();
 }
 async function removeMac(m){
