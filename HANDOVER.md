@@ -301,3 +301,12 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - Limits: entry list ke aakhir mein chali jati hai; device label MAC se juda hai (MAC badle to label dobara); usage stats purane MAC ke saath rahe; MAC badalne par agar phone abhi purane MAC se connected ho to uska internet band ho jata hai. Edit button ki CSS spacing dekhi nahi (unverified).
 - Device par (Sarfraz ne kaha "kaam kar gaya"): Edit se whitelist device ka naam/MAC badalna chalta hai, delete karke dobara lagane ki zaroorat nahi. Alag alag test (limit/hours, duplicate MAC error, MAC badalne par label, reboot ke baad) ka tafseeli nateeja Sarfraz ne nahi bataya (unverified). Edit button ki CSS spacing par koi shikayat nahi aayi.
 - Tests (jo tafseel se baqi): naam badlo (phone ka internet chalta rahe); limit/hours badlo; MAC badlo; maujooda MAC dobara dalo -> error; Cancel; reboot ke baad edit barqarar; config export mein naya naam.
+
+---
+
+## 17. FAST UPSTREAM FAILOVER - code badla, device test BAQI
+- Masla (Sarfraz): upstream offline hone par agli par jane mein 1 - 1.5 min. Target 15-20 sec.
+- main.c: STA_FAILOVER_FAILS 5 -> 2; uppick scan mein koi saved network na dikhe to aik baar dobara scan.
+- 15-20 sec andaza hai, napa nahi. Napne ka tareeqa: /api/status mein discon_log aur session_uptime_s.
+- Trade-off: upstream ka chhota jhatka bhi backup par le ja sakta hai (upar wala ~5 min mein wapas).
+- WiFi on par internet band ho to failover nahi hota (pehle bhi nahi tha).

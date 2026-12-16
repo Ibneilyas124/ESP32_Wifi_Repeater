@@ -1406,7 +1406,7 @@ static void deauth_monitor_apply(bool on) {
 
 
 /* ---- upstream failover: 5 saved networks (slot 0 = sab se upar). NVS keys: sta_ssid/sta_pass, sta_ssid2/sta_pass2, sta_ssid3..5 ---- */
-#define STA_FAILOVER_FAILS 5
+#define STA_FAILOVER_FAILS 2
 #define STA_SLOTS 5
 #define UP_SCAN_MAX 24
 static int s_sta_fail = 0;
@@ -1485,10 +1485,17 @@ static void upstream_pick_task(void *arg) {
     if (ncfg > 1) {
         esp_wifi_disconnect();                      /* connect-try rokte hain, warna scan reject ho sakta hai */
         vTaskDelay(pdMS_TO_TICKS(300));
-        if (s_scan_state != 1) {
-            s_scan_state = 1;
-            scanned = up_scan_slots(vis, cfg, true);
-            s_scan_state = 0;
+        /* Koi saved network nazar na aaye to andha rotation karne se pehle aik baar dobara scan. */
+        for (int attempt = 0; attempt < 2; attempt++) {
+            bool any = false;
+            if (s_scan_state != 1) {
+                s_scan_state = 1;
+                scanned = up_scan_slots(vis, cfg, true);
+                s_scan_state = 0;
+            }
+            for (int i = 0; i < STA_SLOTS; i++) if (vis[i]) any = true;
+            if (any) break;
+            vTaskDelay(pdMS_TO_TICKS(500));
         }
         if (scanned) {
             for (int i = 0; i < STA_SLOTS; i++) if (vis[i] && i != s_cur_slot) { pick = i; break; }
