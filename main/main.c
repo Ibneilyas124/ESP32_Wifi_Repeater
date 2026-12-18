@@ -2470,6 +2470,25 @@ typedef struct { uint8_t mac[6]; bool used; fl_view_t v; } hs_vc_t;
 #define HS_VC_MAX 12
 
 /* /api/status?hist=1 par hi "hist" array jodta hai (warna status halka rehta hai) */
+/* /api/status?wifi=1 (admin login zaroori): 5 upstream slots ke saved passwords, taake admin page mein bhare nazar aayen. */
+static void wifi_pw_json(httpd_req_t *req, cJSON *root) {
+    char q[24];
+    size_t ql = httpd_req_get_url_query_len(req);
+    if (ql == 0 || ql >= sizeof(q)) return;
+    if (httpd_req_get_url_query_str(req, q, sizeof(q)) != ESP_OK) return;
+    if (!strstr(q, "wifi=1")) return;
+    cJSON *a = cJSON_CreateArray();
+    if (!a) return;
+    char pw[65];
+    for (int i = 0; i < STA_SLOTS; i++) {
+        char k[24];
+        sta_slot_key(k, i, true);
+        nvs_get_string(k, pw, sizeof(pw), "");
+        cJSON_AddItemToArray(a, cJSON_CreateString(pw));
+    }
+    cJSON_AddItemToObject(root, "sta_pws", a);
+}
+
 static void hist_json(httpd_req_t *req, cJSON *root) {
     char q[24];
     size_t ql = httpd_req_get_url_query_len(req);
@@ -2747,6 +2766,7 @@ static esp_err_t status_get_handler(httpd_req_t *req) {
     cJSON_AddItemToObject(root, "discon_log", dlog);
     fl_json(root);
     hist_json(req, root);
+    wifi_pw_json(req, root);
     return send_json(req, root);
 }
 

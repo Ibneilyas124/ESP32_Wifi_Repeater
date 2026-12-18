@@ -318,3 +318,11 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - main.c: task led_status_task (stack 2048, prio 2, app_main mein button_task ke baad). Blue LED GPIO2: AP chal raha + upstream nahi = SOLID ON; upstream connected (s_sta_connected) = BLINK 500ms on/500ms off. s_led_override factory-reset blink ke dauran task ko chup karata hai.
 - Red power LED software se control nahi hoti. Battery kam ho kar brownout aaye to repeater reset hota hai (blue bujh jati hai, phir boot par solid) - yeh sirf indication hai, napa nahi jata.
 - Unverified: compile aur device test nahi hua. Blink asal mein 'upstream ka IP mil gaya' par chalti hai, internet par nahi.
+
+---
+
+## 19. UPSTREAM PASSWORDS ADMIN PAGE MEIN BHARE - code badla, device test BAQI
+- Maqsad (Sarfraz): naya upstream add karte waqt purane networks ke password dobara na likhne parein. Sarfraz ne security ka masla nahi kaha (admin credentials tight).
+- main.c: wifi_pw_json() (hist_json se pehle), /api/status?wifi=1 par sta_pws[5] (slot 1-5 ke saved password, admin login zaroori). admin.html: pehli status fetch mein wifi=1, password fields bhar dete hain; description text badla. saveWifi() ka logic wahi.
+- Limit: ab admin page par passwords plain text mein browser tak aate hain (fields dots mein, SHOW se dikhte hain); sirf login ke baad.
+- Unverified: compile aur device test nahi hua.
