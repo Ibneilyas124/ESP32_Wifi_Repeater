@@ -1756,6 +1756,28 @@ static void primary_return_task(void *arg) {
     vTaskDelete(NULL);
 }
 
+/* ---- Blue LED (GPIO2) status: AP chal raha, upstream nahi = SOLID ON; upstream connected = BLINK (1 sec). Red power LED software se control nahi hoti. ---- */
+static volatile bool s_led_override = false;     /* factory-reset blink ke waqt LED task chup rehta hai */
+static void led_status_task(void *arg) {
+    gpio_config_t led = {
+        .pin_bit_mask = 1ULL << LED_GPIO,
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    gpio_config(&led);
+    int phase = 0;
+    while (1) {
+        if (!s_led_override) {
+            if (s_sta_connected) gpio_set_level(LED_GPIO, (phase / 5) & 1);   /* 500 ms on, 500 ms off */
+            else gpio_set_level(LED_GPIO, 1);
+        }
+        phase = (phase + 1) % 10;
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
 static void button_task(void *arg) {
     gpio_config_t btn = {
         .pin_bit_mask = 1ULL << RESET_BTN_GPIO,
@@ -1808,6 +1830,7 @@ static void button_task(void *arg) {
             if (held_ms >= RESET_HOLD_MS) {
                 ESP_LOGW(TAG, "Factory reset armed - release the button now");
                 int level = 0;
+                s_led_override = true;
                 while (gpio_get_level(RESET_BTN_GPIO) == 0) {
                     level = !level;
                     gpio_set_level(LED_GPIO, level);
@@ -4000,6 +4023,7 @@ void app_main(void) {
     wifi_init();
     start_webserver();
     xTaskCreate(button_task, "reset_btn", 3072, NULL, 5, NULL);
+    xTaskCreate(led_status_task, "led", 2048, NULL, 2, NULL);
     fl_init();
     hist_init();
 }

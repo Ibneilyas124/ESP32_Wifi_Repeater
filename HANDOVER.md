@@ -310,3 +310,11 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - 15-20 sec andaza hai, napa nahi. Napne ka tareeqa: /api/status mein discon_log aur session_uptime_s.
 - Trade-off: upstream ka chhota jhatka bhi backup par le ja sakta hai (upar wala ~5 min mein wapas).
 - WiFi on par internet band ho to failover nahi hota (pehle bhi nahi tha).
+
+---
+
+## 18. BLUE LED STATUS INDICATOR - code badla, device test BAQI
+- Maqsad (Sarfraz): upstream se connect hone ki indication, aur battery kam hone par (brownout) pata chale. Hardware ke bagair.
+- main.c: task led_status_task (stack 2048, prio 2, app_main mein button_task ke baad). Blue LED GPIO2: AP chal raha + upstream nahi = SOLID ON; upstream connected (s_sta_connected) = BLINK 500ms on/500ms off. s_led_override factory-reset blink ke dauran task ko chup karata hai.
+- Red power LED software se control nahi hoti. Battery kam ho kar brownout aaye to repeater reset hota hai (blue bujh jati hai, phir boot par solid) - yeh sirf indication hai, napa nahi jata.
+- Unverified: compile aur device test nahi hua. Blink asal mein 'upstream ka IP mil gaya' par chalti hai, internet par nahi.
