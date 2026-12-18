@@ -142,6 +142,7 @@ static const setting_t SETTINGS[] = {
     {"sta_static_ip","Remote-management IP (static)",   "",                         "text",          "Blank = automatic (from main router). Set this to stop it changing, e.g. if you run 2+ repeaters", "network"},
     {"sta_gateway", "Static IP: main router's address", "",                         "text",          "Required only if Remote-management IP above is set. Usually the main router's own IP", "network"},
     {"sta_netmask", "Static IP: subnet mask",            "255.255.255.0",            "text",          "Required only if Remote-management IP above is set. Leave default unless you know why", "network"},
+    {"led_enable","Status LED (blue indicator)","1","bool","1 = blue LED shows repeater status. 0 = LED stays off. The BOOT-button factory-reset blink still works. Saving restarts the repeater","network"},
     {"auto_reboot_hours","Auto-restart every N hours",   "0",                        "number",        "0 = never. Otherwise the repeater reboots itself every N hours (1-168) to stay fresh", "network"},
     {"overall_up_kbps",  "Overall upload cap (all devices)", "0",                    "number",        "0 = unlimited. Total upload speed shared by every connected device combined, in Kbps", "bandwidth"},
     {"overall_down_kbps","Overall download cap (all devices)","0",                   "number",        "0 = unlimited. Total download/streaming speed shared by every connected device combined, in Kbps", "bandwidth"},
@@ -307,7 +308,7 @@ static bool validate_setting(const char *key, const char *v, char *err, size_t n
         if (!int_in_range(v, 0, 168)) { snprintf(err, n, "must be 0-168"); return false; }
     } else if (strcmp(key, "overall_up_kbps") == 0 || strcmp(key, "overall_down_kbps") == 0) {
         if (!int_in_range(v, 0, 9999)) { snprintf(err, n, "must be 0-9999 Kbps (0 = unlimited)"); return false; }
-    } else if (strcmp(key, "guest_filter") == 0 || strcmp(key, "deauth_monitor") == 0 || strcmp(key, "remote_admin") == 0) {
+    } else if (strcmp(key, "guest_filter") == 0 || strcmp(key, "deauth_monitor") == 0 || strcmp(key, "remote_admin") == 0 || strcmp(key, "led_enable") == 0) {
         if (strcmp(v, "0") != 0 && strcmp(v, "1") != 0) { snprintf(err, n, "must be 0 or 1"); return false; }
     } else if (strcmp(key, "deauth_alert") == 0) {
         if (!int_in_range(v, 1, 50)) { snprintf(err, n, "must be 1-50"); return false; }
@@ -1762,7 +1763,7 @@ static volatile bool s_inet_ok = false;
 static void inet_check_task(void *arg) {
     int fails = 0;
     while (1) {
-        if (s_sta_connected) {
+        if (s_sta_connected && get_setting_int("led_enable", 0, 1, 1) == 1) {   /* LED off ho to probe bhi nahi */
             bool ok = tcp_probe("1.1.1.1", 443, 1500) >= 0 || tcp_probe("8.8.8.8", 443, 1500) >= 0;
             if (ok) { fails = 0; s_inet_ok = true; }
             else if (++fails >= 2) s_inet_ok = false;
@@ -1784,8 +1785,10 @@ static void led_status_task(void *arg) {
     };
     gpio_config(&led);
     int phase = 0;
+    bool led_enabled = get_setting_int("led_enable", 0, 1, 1) == 1;   /* setting save par repeater restart hota hai, is liye aik baar parhna kafi hai */
     while (1) {
-        if (!s_led_override) {
+        if (!s_led_override && !led_enabled) gpio_set_level(LED_GPIO, 0);
+        else if (!s_led_override) {
             if (!s_sta_connected) gpio_set_level(LED_GPIO, 1);                /* AP chal raha, upstream nahi: SOLID */
             else if (s_inet_ok) gpio_set_level(LED_GPIO, phase & 1);          /* internet hai: BOHAT TEZ blink (100 ms) */
             else gpio_set_level(LED_GPIO, (phase / 5) & 1);                   /* upstream hai, internet nahi: slow blink (500 ms) */

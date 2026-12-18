@@ -335,3 +335,11 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - Blue LED ab: solid = AP chal raha, upstream nahi; slow blink (500 ms) = upstream hai, internet nahi; bohat tez blink (100 ms) = upstream aur internet theek.
 - Limit: agar upstream in do IP par port 443 block kare to LED slow rahegi, chahe clients ko internet mil raha ho. Probe bohat chhota (~200 byte) hai, magar mobile-data upstream par roz ~2 MB tak ho sakta hai.
 - Unverified: compile aur device test nahi hua.
+
+---
+
+## 21. STATUS LED ON/OFF SETTING (led_enable) - code badla, device test BAQI
+- Maqsad (Sarfraz): admin page mein indicators on/off ka option; default on; off par indicator kaam na karein.
+- main.c: SETTINGS table mein led_enable (bool, default 1, group network, generic settings page par khud dikhta hai), validate_setting bool list mein shamil. led_status_task shuru mein parhta hai: 0 ho to LED band (factory-reset blink phir bhi chalti hai, s_led_override). inet_check_task bhi 0 par probe nahi karta.
+- Setting save par repeater restart hota hai (settings_post_handler restart_soon), isi liye on/off reboot ke baad lagu hota hai.
+- Unverified: compile aur device test nahi hua.
