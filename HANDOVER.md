@@ -326,3 +326,12 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - main.c: wifi_pw_json() (hist_json se pehle), /api/status?wifi=1 par sta_pws[5] (slot 1-5 ke saved password, admin login zaroori). admin.html: pehli status fetch mein wifi=1, password fields bhar dete hain; description text badla. saveWifi() ka logic wahi.
 - Limit: ab admin page par passwords plain text mein browser tak aate hain (fields dots mein, SHOW se dikhte hain); sirf login ke baad.
 - Unverified: compile aur device test nahi hua.
+
+---
+
+## 20. BLUE LED: INTERNET HONE PAR BOHAT TEZ BLINK - code badla, device test BAQI
+- Maqsad (Sarfraz): upstream mein internet ho to blue LED bohat tez blink kare.
+- main.c: inet_check_task (stack 3072, prio 2): upstream connected ho to har 10 sec (internet nahi ho to har 5 sec) tcp_probe 1.1.1.1:443 phir 8.8.8.8:443; 2 baar fail = s_inet_ok false.
+- Blue LED ab: solid = AP chal raha, upstream nahi; slow blink (500 ms) = upstream hai, internet nahi; bohat tez blink (100 ms) = upstream aur internet theek.
+- Limit: agar upstream in do IP par port 443 block kare to LED slow rahegi, chahe clients ko internet mil raha ho. Probe bohat chhota (~200 byte) hai, magar mobile-data upstream par roz ~2 MB tak ho sakta hai.
+- Unverified: compile aur device test nahi hua.

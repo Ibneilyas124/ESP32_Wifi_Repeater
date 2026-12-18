@@ -1757,6 +1757,22 @@ static void primary_return_task(void *arg) {
 }
 
 /* ---- Blue LED (GPIO2) status: AP chal raha, upstream nahi = SOLID ON; upstream connected = BLINK (1 sec). Red power LED software se control nahi hoti. ---- */
+/* Internet check: upstream se judne ke baad har 10 sec (ya ghalat hone par 5 sec) 1.1.1.1:443 / 8.8.8.8:443 par TCP connect. 2 baar fail = internet nahi. */
+static volatile bool s_inet_ok = false;
+static void inet_check_task(void *arg) {
+    int fails = 0;
+    while (1) {
+        if (s_sta_connected) {
+            bool ok = tcp_probe("1.1.1.1", 443, 1500) >= 0 || tcp_probe("8.8.8.8", 443, 1500) >= 0;
+            if (ok) { fails = 0; s_inet_ok = true; }
+            else if (++fails >= 2) s_inet_ok = false;
+        } else {
+            fails = 0;
+            s_inet_ok = false;
+        }
+        vTaskDelay(pdMS_TO_TICKS(s_inet_ok ? 10000 : 5000));
+    }
+}
 static volatile bool s_led_override = false;     /* factory-reset blink ke waqt LED task chup rehta hai */
 static void led_status_task(void *arg) {
     gpio_config_t led = {
@@ -1770,8 +1786,9 @@ static void led_status_task(void *arg) {
     int phase = 0;
     while (1) {
         if (!s_led_override) {
-            if (s_sta_connected) gpio_set_level(LED_GPIO, (phase / 5) & 1);   /* 500 ms on, 500 ms off */
-            else gpio_set_level(LED_GPIO, 1);
+            if (!s_sta_connected) gpio_set_level(LED_GPIO, 1);                /* AP chal raha, upstream nahi: SOLID */
+            else if (s_inet_ok) gpio_set_level(LED_GPIO, phase & 1);          /* internet hai: BOHAT TEZ blink (100 ms) */
+            else gpio_set_level(LED_GPIO, (phase / 5) & 1);                   /* upstream hai, internet nahi: slow blink (500 ms) */
         }
         phase = (phase + 1) % 10;
         vTaskDelay(pdMS_TO_TICKS(100));
@@ -4044,6 +4061,7 @@ void app_main(void) {
     start_webserver();
     xTaskCreate(button_task, "reset_btn", 3072, NULL, 5, NULL);
     xTaskCreate(led_status_task, "led", 2048, NULL, 2, NULL);
+    xTaskCreate(inet_check_task, "inet", 3072, NULL, 2, NULL);
     fl_init();
     hist_init();
 }
