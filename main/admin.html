@@ -340,7 +340,7 @@ footer{height:38px;line-height:38px;text-align:center;background:#e9eef4;border-
 </script>
 
     <details class="sec" id="d-wifi"><summary>Upstream WiFi</summary><div class="body">
-      <p class="desc">Up to 5 upstream networks in priority order (1 = most preferred). The repeater connects to any saved network it can see and switches automatically when it loses one. Leave an SSID blank to skip a slot. Password blank = keep the saved one. The repeater reboots after saving.</p>
+      <p class="desc">Up to 5 upstream networks in priority order (1 = most preferred). The repeater connects to any saved network it can see and switches automatically when it loses one. Leave an SSID blank to skip a slot. Saved passwords are filled in (shown as dots, tap SHOW to see). To add a network, fill only that slot; the other slots keep their saved passwords. The repeater reboots after saving.</p>
       <div class="frow"><label>Network 1 SSID</label><input id="sta_ssid" type="text" autocomplete="off"></div>
       <div class="frow"><label>Network 1 password</label><input id="sta_pass" type="password" autocomplete="off"><button type="button" class="small" onclick="pwToggle('sta_pass',this)">SHOW</button></div>
       <div class="frow"><label>Network 2 SSID</label><input id="sta_ssid2" type="text" autocomplete="off"></div>
@@ -526,7 +526,7 @@ function renderHist(j){
 }
 async function refreshStatus(){
   try{
-    var hq=histWanted()?'?hist=1':''; var r=await fetch('/api/status'+hq,{cache:'no-store'}); if(authFail(r))return; var j=await r.json(); renderHist(j);
+    var hp=[]; if(histWanted()) hp.push('hist=1'); if(!loadedWifiField) hp.push('wifi=1'); var hq=hp.length?'?'+hp.join('&'):''; var r=await fetch('/api/status'+hq,{cache:'no-store'}); if(authFail(r))return; var j=await r.json(); renderHist(j);
     $('fwLine').textContent='v'+j.fw+' \u00b7 WiFi Repeater Admin';
 
     var g=$('statGrid'); g.innerHTML='';
@@ -539,7 +539,7 @@ async function refreshStatus(){
     stat('Total uptime', fmtTime(j.uptime_s));
     stat('Free memory', Math.round(j.free_heap/1024)+' KB');
 
-    if(!loadedWifiField){ loadedSsids=[j.sta_ssid||'',j.sta_ssid2||'',j.sta_ssid3||'',j.sta_ssid4||'',j.sta_ssid5||'']; WIFI_IDS.forEach(function(p,i){ $(p[0]).value=loadedSsids[i]; }); loadedWifiField=true; }
+    if(!loadedWifiField){ loadedSsids=[j.sta_ssid||'',j.sta_ssid2||'',j.sta_ssid3||'',j.sta_ssid4||'',j.sta_ssid5||'']; WIFI_IDS.forEach(function(p,i){ $(p[0]).value=loadedSsids[i]; }); if(j.sta_pws){ WIFI_IDS.forEach(function(p,i){ $(p[1]).value=j.sta_pws[i]||''; }); } loadedWifiField=true; }
 
     $('clientCount').textContent=j.clients.length;
     var ct=$('clientsTbl'); ct.innerHTML='';
