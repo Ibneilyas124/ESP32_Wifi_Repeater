@@ -1774,6 +1774,56 @@ static void inet_check_task(void *arg) {
         vTaskDelay(pdMS_TO_TICKS(s_inet_ok ? 10000 : 5000));
     }
 }
+/* ---- Upstream Setup Mode: signal meter ----
+ * Level (dBm, averaged): 5 >= -50 | 4 >= -60 | 3 >= -67 | 2 >= -70 | 1 >= -80 | 0 < -80 (LED off)
+ * -67 / -70 / -80 / -90 industry thresholds (Cisco, MetaGeek, NetSpot guides); -60 sirf 5 aur 3 ke darmiyan taqseem hai.
+ * Averaging: 10 samples (500 ms each = 5 sec). Trimmed mean: n>=9 par 2 sab se kam + 2 sab se zyada sample nikaal kar average,
+ * n=5..8 par 1+1, n<5 par seedha average. Simulation: bias 0.0 dB, error ~1 dB RMS (sigma 3 dB noise + deep fades).
+ * Hysteresis: level tab badalta hai jab average hadd se 2 dB aage nikal jaye, taake border par LED na uchhle. */
+#define SIG_WIN 10
+static const uint8_t SIG_HALF_TICKS[6] = {0, 12, 7, 4, 2, 1};   /* level -> LED half-period in 100 ms ticks (0 = band) */
+
+static int sig_level_of(int dbm10) {          /* dbm10 = dBm x 10 */
+    if (dbm10 >= -500) return 5;
+    if (dbm10 >= -600) return 4;
+    if (dbm10 >= -670) return 3;
+    if (dbm10 >= -700) return 2;
+    if (dbm10 >= -800) return 1;
+    return 0;
+}
+
+static int sig_mean10(const int8_t *v, int n) {   /* n = 1..SIG_WIN, result dBm x 10 (rounded) */
+    int s[SIG_WIN];
+    for (int i = 0; i < n; i++) s[i] = v[i];
+    for (int i = 1; i < n; i++) {                  /* insertion sort */
+        int x = s[i], k = i - 1;
+        while (k >= 0 && s[k] > x) { s[k + 1] = s[k]; k--; }
+        s[k + 1] = x;
+    }
+    int t = (n >= 9) ? 2 : (n >= 5) ? 1 : 0;       /* kitne sab se kam aur sab se zyada sample nikalne hain */
+    int lo = t, hi = n - t;
+    int sum = 0;
+    for (int i = lo; i < hi; i++) sum += s[i];
+    int cnt = hi - lo;
+    int num = sum * 10;
+    return (num >= 0) ? (num + cnt / 2) / cnt : -((-num + cnt / 2) / cnt);
+}
+
+static int sig_hyst_level(int cur, int dbm10) {   /* +-2 dB hysteresis */
+    int up = sig_level_of(dbm10 - 20);
+    int dn = sig_level_of(dbm10 + 20);
+    if (up > cur) return up;
+    if (dn < cur) return dn;
+    return cur;
+}
+
+static volatile bool s_sig_mode = false;     /* Upstream Setup Mode: sirf RAM mein, restart par band */
+static volatile bool s_sig_reset = false;    /* LED task ko window saaf karne ka hukam */
+static volatile bool s_sig_valid = false;
+static volatile int  s_sig_level = -1;       /* -1 = upstream nahi / data nahi, 0..5 */
+static volatile int  s_sig_avg10 = 0;        /* average dBm x 10 */
+static volatile int  s_sig_last = 0;         /* aakhri single sample dBm */
+static volatile int  s_sig_n = 0;            /* window mein kitne samples hain */
 static volatile bool s_led_override = false;     /* factory-reset blink ke waqt LED task chup rehta hai */
 static void led_status_task(void *arg) {
     gpio_config_t led = {
@@ -1785,9 +1835,38 @@ static void led_status_task(void *arg) {
     };
     gpio_config(&led);
     int phase = 0;
+    uint32_t sig_tick = 0;
+    int sig_t = 4;
+    int8_t sw[SIG_WIN];
+    int sn = 0, sidx = 0;
     bool led_enabled = get_setting_int("led_enable", 0, 1, 1) == 1;   /* setting save par repeater restart hota hai, is liye aik baar parhna kafi hai */
     while (1) {
-        if (!s_led_override && !led_enabled) gpio_set_level(LED_GPIO, 0);
+        /* --- Upstream Setup Mode: har 500 ms signal sample (aakhri SIG_WIN samples ka trimmed average) --- */
+        if (s_sig_reset) { sn = 0; sidx = 0; sig_t = 4; s_sig_valid = false; s_sig_level = -1; s_sig_reset = false; }
+        if (s_sig_mode && ++sig_t >= 5) {
+            sig_t = 0;
+            wifi_ap_record_t ap;
+            if (s_sta_connected && esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+                sw[sidx] = ap.rssi;
+                sidx = (sidx + 1) % SIG_WIN;
+                if (sn < SIG_WIN) sn++;
+                int m = sig_mean10(sw, sn);
+                s_sig_last = ap.rssi;
+                s_sig_avg10 = m;
+                s_sig_n = sn;
+                s_sig_level = (s_sig_level < 0) ? sig_level_of(m) : sig_hyst_level(s_sig_level, m);
+                s_sig_valid = true;
+            } else {
+                sn = 0; sidx = 0; s_sig_valid = false; s_sig_level = -1;
+            }
+        }
+        sig_tick++;
+        if (!s_led_override && s_sig_mode) {
+            if (!s_sta_connected || s_sig_level < 0) gpio_set_level(LED_GPIO, 1);     /* upstream nahi: SOLID */
+            else if (s_sig_level == 0) gpio_set_level(LED_GPIO, 0);                   /* bohat door: LED band */
+            else gpio_set_level(LED_GPIO, (sig_tick / SIG_HALF_TICKS[s_sig_level]) & 1);  /* jitna mazboot signal, utna tez blink */
+        }
+        else if (!s_led_override && !led_enabled) gpio_set_level(LED_GPIO, 0);
         else if (!s_led_override) {
             if (!s_sta_connected) gpio_set_level(LED_GPIO, 1);                /* AP chal raha, upstream nahi: SOLID */
             else if (s_inet_ok) gpio_set_level(LED_GPIO, phase & 1);          /* internet hai: BOHAT TEZ blink (100 ms) */
@@ -2667,6 +2746,22 @@ static esp_err_t logout_post_handler(httpd_req_t *req) {
     return send_result(req, true, NULL);
 }
 
+/* POST /api/sigmode {"on":true|false} (admin login zaroori) - Upstream Setup Mode on/off. */
+static esp_err_t sigmode_post_handler(httpd_req_t *req) {
+    if (require_session_api(req) != ESP_OK) return ESP_OK;
+    char buf[64];
+    read_body(req, buf, sizeof(buf));
+    cJSON *j = cJSON_Parse(buf);
+    if (!j) return send_result(req, false, "invalid data");
+    cJSON *on = cJSON_GetObjectItem(j, "on");
+    if (!cJSON_IsBool(on)) { cJSON_Delete(j); return send_result(req, false, "on must be true or false"); }
+    bool v = cJSON_IsTrue(on);
+    cJSON_Delete(j);
+    s_sig_reset = true;
+    s_sig_mode = v;
+    return send_result(req, true, NULL);
+}
+
 static esp_err_t status_get_handler(httpd_req_t *req) {
     ua_capture(req);
     if (require_session_api(req) != ESP_OK) return ESP_OK;
@@ -2674,6 +2769,15 @@ static esp_err_t status_get_handler(httpd_req_t *req) {
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "fw", FW_VERSION);
     cJSON_AddBoolToObject(root, "sta_connected", s_sta_connected);
+    cJSON_AddBoolToObject(root, "sig_mode", s_sig_mode);
+    if (s_sig_mode) {
+        cJSON_AddNumberToObject(root, "sig_level", s_sig_level);
+        if (s_sig_valid) {
+            cJSON_AddNumberToObject(root, "sig_dbm", s_sig_avg10 / 10.0);
+            cJSON_AddNumberToObject(root, "sig_now", s_sig_last);
+            cJSON_AddNumberToObject(root, "sig_n", s_sig_n);
+        }
+    }
     cJSON_AddStringToObject(root, "sta_ip", s_sta_ip);
     cJSON_AddNumberToObject(root, "uptime_s", (double)((esp_timer_get_time() - s_boot_time_us) / 1000000));
     cJSON_AddNumberToObject(root, "free_heap", esp_get_free_heap_size());
@@ -4010,6 +4114,7 @@ static void start_webserver(void) {
         {.uri = "/api/login",          .method = HTTP_POST, .handler = login_post_handler},
         {.uri = "/api/logout",         .method = HTTP_POST, .handler = logout_post_handler},
         {.uri = "/api/status",         .method = HTTP_GET,  .handler = status_get_handler},
+        {.uri = "/api/sigmode",       .method = HTTP_POST, .handler = sigmode_post_handler},
         {.uri = "/api/whitelist",      .method = HTTP_POST, .handler = whitelist_post_handler},
         {.uri = "/api/wifi",           .method = HTTP_POST, .handler = wifi_post_handler},
         {.uri = "/api/settings",       .method = HTTP_GET,  .handler = settings_get_handler},
@@ -4063,7 +4168,7 @@ void app_main(void) {
     wifi_init();
     start_webserver();
     xTaskCreate(button_task, "reset_btn", 3072, NULL, 5, NULL);
-    xTaskCreate(led_status_task, "led", 2048, NULL, 2, NULL);
+    xTaskCreate(led_status_task, "led", 3072, NULL, 2, NULL);
     xTaskCreate(inet_check_task, "inet", 3072, NULL, 2, NULL);
     fl_init();
     hist_init();

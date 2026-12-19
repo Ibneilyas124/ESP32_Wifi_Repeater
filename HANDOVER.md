@@ -343,3 +343,14 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - main.c: SETTINGS table mein led_enable (bool, default 1, group network, generic settings page par khud dikhta hai), validate_setting bool list mein shamil. led_status_task shuru mein parhta hai: 0 ho to LED band (factory-reset blink phir bhi chalti hai, s_led_override). inet_check_task bhi 0 par probe nahi karta.
 - Setting save par repeater restart hota hai (settings_post_handler restart_soon), isi liye on/off reboot ke baad lagu hota hai.
 - Unverified: compile aur device test nahi hua.
+
+---
+
+## 22. UPSTREAM SETUP MODE (signal meter, blue LED) - code badla, device test BAQI
+- Maqsad (Sarfraz): repeater ko upstream ke range mein rakhte waqt dBm ke hisaab se blue LED: mazboot signal = tez blink, weak = slow, bohat door = band.
+- Mode: admin Upstream WiFi section mein button (POST /api/sigmode {on}), sirf RAM mein (restart par OFF), Status LED setting off ho tab bhi chalta hai. /api/status mein sig_mode, sig_level, sig_dbm, sig_now, sig_n.
+- LED: upstream nahi = SOLID; level 0 (< -80 dBm) = band; level 1..5 half-period 1200/700/400/200/100 ms.
+- Levels (averaged dBm): 5 >= -50 | 4 >= -60 | 3 >= -67 | 2 >= -70 | 1 >= -80 | 0 < -80. -67/-70/-80/-90 industry guides (Cisco, NetSpot, MetaGeek) se; -60 ki taqseem hamari.
+- Hisaab: har 500 ms esp_wifi_sta_get_ap_info rssi; window 10 samples (5 sec); n>=9 par 2 sab se kam + 2 sab se zyada nikal kar average (n 5..8: 1+1). Hysteresis +-2 dB. Helper functions (sig_level_of, sig_mean10, sig_hyst_level) gcc se unit-test hui (sandbox).
+- Simulation (assumed noise sigma 3 dB + 5% deep fades): bias 0.0 dB, error ~1 dB RMS, level change step par ~4 sec. Asli device par ESP32 RSSI ki ~+-3-5 dB absolute galati ho sakti hai (antenna/chip), phone ke analyzer se muqabla zaroor karo.
+- Unverified: ESP-IDF compile aur device test nahi hua.
