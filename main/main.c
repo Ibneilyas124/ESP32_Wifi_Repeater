@@ -3789,6 +3789,21 @@ static esp_err_t ota_fail(httpd_req_t *req, const char *status, const char *msg)
 /* Web firmware update: raw .bin body (esp32-wifi-repeater.bin), login required */
 static esp_err_t ota_post_handler(httpd_req_t *req) {
     if (require_session_api(req) != ESP_OK) return ESP_OK;
+    /* Flasher (doosra firmware): POST /api/ota?flasher=1&mode=trial|permanent&confirm=FLASH. Bina query ke pehle jaisa normal update. */
+    bool flasher = false, permanent = false;
+    {
+        char q[96], v[16];
+        size_t ql = httpd_req_get_url_query_len(req);
+        if (ql > 0 && ql < sizeof(q) && httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK) {
+            if (httpd_query_key_value(q, "flasher", v, sizeof(v)) == ESP_OK && strcmp(v, "1") == 0) flasher = true;
+            if (flasher && httpd_query_key_value(q, "mode", v, sizeof(v)) == ESP_OK && strcmp(v, "permanent") == 0) {
+                char c[16];
+                if (httpd_query_key_value(q, "confirm", c, sizeof(c)) != ESP_OK || strcmp(c, "FLASH") != 0)
+                    return ota_fail(req, "400 Bad Request", "Permanent mode needs the confirmation word FLASH");
+                permanent = true;
+            }
+        }
+    }
     const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
     if (!part) return ota_fail(req, "500 Internal Server Error", "No OTA partition (flash the new partition table first)");
     size_t total = req->content_len;
@@ -3821,9 +3836,34 @@ static esp_err_t ota_post_handler(httpd_req_t *req) {
     free(buf);
     err = esp_ota_end(h);
     if (err != ESP_OK) return ota_fail(req, "400 Bad Request", "Image validation failed");
+    esp_app_desc_t desc;
+    char nm[40] = "unknown", vr[40] = "";
+    if (flasher && esp_ota_get_partition_description(part, &desc) == ESP_OK) {
+        snprintf(nm, sizeof(nm), "%.31s", desc.project_name);
+        snprintf(vr, sizeof(vr), "%.31s", desc.version);
+    }
     err = esp_ota_set_boot_partition(part);
     if (err != ESP_OK) return ota_fail(req, "500 Internal Server Error", "Could not set boot partition");
-    send_result(req, true, NULL);
+    if (permanent) {
+        /* Rollback band: naye slot ki otadata entry (ab active) ko VALID karo. Nateeja check karo, na ho to repeater firmware par wapas. */
+        esp_ota_mark_app_valid_cancel_rollback();
+        esp_ota_img_states_t st = ESP_OTA_IMG_NEW;
+        bool ok = (esp_ota_get_state_partition(part, &st) == ESP_OK) && (st == ESP_OTA_IMG_VALID || st == ESP_OTA_IMG_UNDEFINED);
+        if (!ok) {
+            esp_ota_set_boot_partition(esp_ota_get_running_partition());
+            return ota_fail(req, "500 Internal Server Error", "Permanent mode could not be confirmed. The repeater firmware was kept.");
+        }
+    }
+    if (flasher) {
+        cJSON *r = cJSON_CreateObject();
+        cJSON_AddBoolToObject(r, "ok", true);
+        cJSON_AddStringToObject(r, "name", nm);
+        cJSON_AddStringToObject(r, "ver", vr);
+        cJSON_AddStringToObject(r, "mode", permanent ? "permanent" : "trial");
+        send_json(req, r);
+    } else {
+        send_result(req, true, NULL);
+    }
     restart_soon();
     return ESP_OK;
 }

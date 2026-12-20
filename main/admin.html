@@ -392,6 +392,18 @@ footer{height:38px;line-height:38px;text-align:center;background:#e9eef4;border-
       <div class="btnrow"><button onclick="otaUpload()">Upload and Install</button></div>
       <small class="hint" id="otaStatus"></small>
     </div></details>
+    <details class="sec" id="d-flasher"><summary>Flasher (other firmware)</summary><div class="body">
+      <p class="desc">Install a different ESP32 firmware from this page. Use the application image only (up to 1.87 MB), not a full-flash file. Start with Trial.</p>
+      <input type="file" id="flfile" accept=".bin">
+      <div class="frow"><label>Mode</label><select id="flmode" onchange="flModeChg()"><option value="trial">Trial (safe, default)</option><option value="permanent">Permanent</option></select></div>
+      <p class="desc" id="flTrialNote">Trial: the new firmware runs, but after the next restart or power off/on the repeater firmware comes back by itself.</p>
+      <div id="flPermBox" style="display:none">
+        <p class="desc" style="color:#c0392b">Permanent: rollback is turned off for the new firmware. Only its own update feature (or a USB cable) can bring the repeater firmware back. If it does not start, or has no web updater, this board can stay stuck until it is flashed by cable. Try Trial first.</p>
+        <div class="frow"><label>Type FLASH to confirm</label><input type="text" id="flconfirm" autocomplete="off"></div>
+      </div>
+      <div class="btnrow"><button onclick="flashUpload()">Flash firmware</button></div>
+      <small class="hint" id="flStatus"></small>
+    </div></details>
     <details class="sec" id="d-danger"><summary>Danger Zone</summary><div class="body">
       <p class="desc">These actions restart the repeater or erase its settings.</p>
     <button class="danger" onclick="doReboot()">Reboot Device</button>
@@ -865,6 +877,31 @@ function otaUpload(){
   x.onload=function(){
     if(x.status===401){ location.href='/'; return; }
     st.textContent=(x.status===200)?'Installed. Device is restarting, reconnect in about 30 seconds.':'Update failed: '+x.responseText;
+  };
+  x.onerror=function(){ st.textContent='Connection lost (the device may be restarting).'; };
+  x.send(f);
+}
+function flModeChg(){
+  var p=($('flmode').value==='permanent');
+  $('flPermBox').style.display=p?'':'none';
+  $('flTrialNote').style.display=p?'none':'';
+}
+function flashUpload(){
+  var f=$('flfile').files[0], st=$('flStatus'), perm=($('flmode').value==='permanent');
+  if(!f){ st.textContent='Choose a firmware .bin first.'; return; }
+  if(f.size<100000||f.size>1966080){ st.textContent='File size must be between 100 KB and 1.87 MB (application image only, not a full-flash file).'; return; }
+  if(perm && $('flconfirm').value!=='FLASH'){ st.textContent='Type FLASH (capital letters) to confirm Permanent mode.'; return; }
+  if(!confirm(perm ? 'PERMANENT: this replaces the repeater firmware with '+f.name+' and turns rollback off. Continue?' : 'TRIAL: run '+f.name+' now? Restart or power off/on to return to the repeater firmware.')) return;
+  var x=new XMLHttpRequest();
+  x.open('POST','/api/ota?flasher=1&mode='+(perm?'permanent&confirm=FLASH':'trial'));
+  x.setRequestHeader('Content-Type','application/octet-stream');
+  x.upload.onprogress=function(e){ if(e.lengthComputable) st.textContent='Uploading '+Math.round(e.loaded*100/e.total)+'%'; };
+  x.onload=function(){
+    if(x.status===401){ location.href='/'; return; }
+    if(x.status===200){
+      var j={}; try{ j=JSON.parse(x.responseText); }catch(e){}
+      st.textContent='Flashed '+(j.name||'firmware')+' '+(j.ver||'')+' ('+(perm?'permanent':'trial')+'). The device is restarting.';
+    } else { st.textContent='Flash failed: '+x.responseText; }
   };
   x.onerror=function(){ st.textContent='Connection lost (the device may be restarting).'; };
   x.send(f);

@@ -354,3 +354,14 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 - Hisaab: har 500 ms esp_wifi_sta_get_ap_info rssi; window 10 samples (5 sec); n>=9 par 2 sab se kam + 2 sab se zyada nikal kar average (n 5..8: 1+1). Hysteresis +-2 dB. Helper functions (sig_level_of, sig_mean10, sig_hyst_level) gcc se unit-test hui (sandbox).
 - Simulation (assumed noise sigma 3 dB + 5% deep fades): bias 0.0 dB, error ~1 dB RMS, level change step par ~4 sec. Asli device par ESP32 RSSI ki ~+-3-5 dB absolute galati ho sakti hai (antenna/chip), phone ke analyzer se muqabla zaroor karo.
 - Unverified: ESP-IDF compile aur device test nahi hua.
+
+---
+
+## 23. FLASHER (doosra firmware) - code badla, device test BAQI
+- Maqsad (Sarfraz): admin page se doosra ESP32 firmware (app image .bin) daalna, permanent bhi. Board ka USB kharab hai, USB-TTL (CH340) baad mein aayega.
+- Raw 4-blank/offset flasher jaan kar NAHI banaya (bootloader/partition table likhna, chalte code ke neeche se flash mitna, bina USB recovery nahi).
+- admin.html: naya section 'Flasher (other firmware)' (d-flasher). main.c: ota_post_handler mein query POST /api/ota?flasher=1&mode=trial|permanent&confirm=FLASH. Bina query ke purana normal OTA wahi hai.
+- Trial (default): naya firmware chalta hai, rollback on rehta hai: agla reset/power cycle repeater firmware wapas laata hai (naya firmware khud valid mark nahi karta).
+- Permanent: server FLASH confirm maangta hai, set_boot_partition ke baad esp_ota_mark_app_valid_cancel_rollback() naye slot ki active otadata entry ko VALID karta hai (ESP-IDF v5.2 source se padha), phir esp_ota_get_state_partition se tasdeeq; na ho to repeater firmware par wapas aur error.
+- Hadden: image <= 0x1E0000, sirf ota_0/ota_1/nvs/phy_init/otadata partitions, 'factory'/full-flash image nahi. Permanent ke baad wapsi sirf naye firmware ke apne web-update ya USB-TTL se.
+- Unverified: ESP-IDF compile aur device test nahi hua; Permanent ka behaviour IDF source se andaza hai, asli board par pehle Trial se test karna.
