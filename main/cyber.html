@@ -16,8 +16,10 @@ button.r{background:#da3633}button.g{background:#30363d}
 button:disabled{opacity:.5;cursor:not-allowed}
 pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;font-size:12px;overflow:auto;max-height:320px;margin:0;white-space:pre-wrap}
 .note{font-size:12px;color:#8b949e;margin-top:6px}
-.ok{color:#3fb950}.err{color:#f85149}.warn{color:#d29922}
+.ok{color:#3fb950}.err{color:#f85149}.warn{color:#d29922}.info{color:#58a6ff}
 .login{max-width:340px;margin:60px auto}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#30363d}
+.badge.on{background:#238636}.badge.off{background:#30363d}
 </style></head><body>
 <div class="top"><h1>&#128272; Cyber Tools</h1><a href="/admin">&larr; Admin</a></div>
 
@@ -31,32 +33,33 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;f
 <div id="toolView" class="wrap" style="display:none">
 <div class="card">
   <h2>Target Scan</h2>
-  <div class="row"><button id="bScan" onclick="doScan()">Scan Networks</button><button class="g" onclick="clearOut()">Clear</button></div>
-  <pre id="out">Ready.</pre>
+  <div class="row"><button id="bScan" onclick="doScan()">Scan Networks</button><button class="g" onclick="clearScan()">Clear</button></div>
+  <pre id="scanOut">Ready.</pre>
 </div>
-
+<div class="card">
+  <h2>Deauth Monitor <span id="deauthBadge" class="badge off">idle</span></h2>
+  <div class="row"><button onclick="doDeauthMon()" class="g">Refresh</button><button class="g" onclick="clearLog()">Clear</button></div>
+  <pre id="deauthOut">Click Refresh.</pre>
+</div>
+<div class="card">
+  <h2>PMKID / Handshake Capture <span id="capBadge" class="badge off">idle</span></h2>
+  <div class="row"><button id="bCapStart" onclick="doCapStart()">Start Capture</button><button class="g" onclick="doCapStop()">Stop</button><button class="g" onclick="doCapReset()">Reset</button></div>
+  <div class="row"><button class="g" onclick="doPmkDownload()">Download PMKID (hashcat 22000)</button><button class="g" onclick="doPcapDownload()">Download .pcap</button></div>
+  <pre id="capOut">Idle.</pre>
+  <div class="note">Passive sniff only — current channel par. Channel change nahi hota.</div>
+</div>
 <div class="card">
   <h2>Deauth Attack</h2>
-  <div class="row"><input id="dBssid" placeholder="BSSID (aa:bb:cc:dd:ee:ff)"><input id="dCh" placeholder="Channel" style="flex:0 0 90px"></div>
-  <div class="row"><button class="r" id="bDeauth" onclick="doDeauth()">Start Deauth</button><button class="g" onclick="stopAll()">Stop</button></div>
-  <div class="note">Bhejne wala feature Step 2 mein aayega. Abhi sirf detect-list dikhegi.</div>
+  <div class="row"><input placeholder="BSSID" disabled><input placeholder="Channel" style="flex:0 0 90px" disabled></div>
+  <div class="row"><button class="r" disabled>Start Deauth (disabled)</button></div>
+  <div class="note warn">Repeater safety ke liye disabled. ESP-IDF v5.x par raw injection ke liye WiFi stack patch karna parta hai — risky.</div>
 </div>
-
 <div class="card">
-  <h2>WPA Handshake Capture</h2>
-  <div class="row"><input id="hBssid" placeholder="Target BSSID"><input id="hCh" placeholder="Channel" style="flex:0 0 90px"></div>
-  <div class="row"><button id="bHs" onclick="doHs()">Start Capture</button><button class="g" onclick="stopAll()">Stop</button><button class="g" onclick="doHsFile()">Download .pcap</button></div>
-  <div class="note">Step 2 mein aayega. Abhi placeholder.</div>
-</div>
-
-<div class="card">
-  <h2>PMKID Capture</h2>
-  <div class="row"><input id="pBssid" placeholder="Target BSSID"></div>
-  <div class="row"><button id="bPmk" onclick="doPmk()">Start PMKID</button><button class="g" onclick="stopAll()">Stop</button><button class="g" onclick="doPmkFile()">Download</button></div>
-  <div class="note">Step 2 mein aayega. Abhi placeholder.</div>
+  <h2>Evil Twin</h2>
+  <div class="row"><input placeholder="Target SSID" disabled><button class="r" disabled>Start Evil Twin (disabled)</button></div>
+  <div class="note warn">Same wajah — rogue beacon/AP injection repeater ko tor sakta hai. Disabled.</div>
 </div>
 </div>
-
 <script>
 function $(id){return document.getElementById(id)}
 async function doLogin(){
@@ -64,41 +67,76 @@ async function doLogin(){
   if(!p){$('loginMsg').textContent='Password likhein';return}
   try{
     var r=await fetch('/api/cyber/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});
-    if(r.ok){
-      $('loginView').style.display='none';
-      $('toolView').style.display='block';
-      log('Logged in.','ok');
-    }else{
-      $('loginMsg').textContent='Galat password';
-    }
+    if(r.ok){$('loginView').style.display='none';$('toolView').style.display='block';}
+    else{$('loginMsg').textContent='Galat password';}
   }catch(e){$('loginMsg').textContent='Error: '+e}
 }
 $('pw').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
-
-function log(s,cls){var o=$('out');var d=document.createElement('div');if(cls)d.className=cls;d.textContent=s;o.appendChild(d);o.scrollTop=o.scrollHeight}
-function clearOut(){$('out').textContent=''}
+function slog(s,cls,el){var o=$(el||'scanOut');var d=document.createElement('div');if(cls)d.className=cls;d.textContent=s;o.appendChild(d);o.scrollTop=o.scrollHeight}
+function clearScan(){$('scanOut').textContent=''}
+function clearLog(){$('deauthOut').textContent=''}
 async function api(path,opt){try{var r=await fetch(path,opt);var t=await r.text();return {ok:r.ok,status:r.status,text:t}}catch(e){return {ok:false,status:0,text:String(e)}}}
 async function doScan(){
-  $('bScan').disabled=true;log('Scanning...');
-  var r=await api('/api/scan/start',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-  if(!r.ok){log('scan start fail: '+r.text,'err');$('bScan').disabled=false;return}
+  $('bScan').disabled=true;$('scanOut').textContent='Scanning...\n';
+  var r=await api('/api/cyber/scan/start',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(!r.ok){slog('scan start fail: '+r.text,'err');$('bScan').disabled=false;return}
   var tries=0;
   var iv=setInterval(async function(){
-    tries++;var g=await api('/api/scan');
+    tries++;var g=await api('/api/cyber/scan');
     try{var j=JSON.parse(g.text);
-      if(j.done||j.results){clearInterval(iv);$('bScan').disabled=false;
-        log('Found '+(j.results?j.results.length:0)+' networks:','ok');
-        (j.results||[]).forEach(function(n){log('  '+n.ssid+'  '+n.bssid+'  ch'+n.channel+'  '+n.rssi+'dBm')});
-        if(!j.results||!j.results.length)log('  (none)');
-      }
+      if(j.state==='done'){
+        clearInterval(iv);$('bScan').disabled=false;$('scanOut').textContent='';
+        slog('Found '+(j.nets?j.nets.length:0)+' networks (ch '+j.cur_ch+'):','ok');
+        (j.nets||[]).forEach(function(n){slog('  '+n.ssid+'  '+n.bssid+'  ch'+n.ch+'  '+n.rssi+'dBm  '+n.auth)});
+      } else if(j.state==='error'){clearInterval(iv);$('bScan').disabled=false;slog('Scan error: '+j.error,'err')}
     }catch(e){}
-    if(tries>30){clearInterval(iv);$('bScan').disabled=false;log('scan timeout','err')}
+    if(tries>30){clearInterval(iv);$('bScan').disabled=false;slog('scan timeout','err')}
   },1000);
 }
-function doDeauth(){log('Deauth attack Step 2 mein aayega.','warn')}
-function doHs(){log('Handshake capture Step 2 mein aayega.','warn')}
-function doHsFile(){log('Handshake download Step 2 mein aayega.','warn')}
-function doPmk(){log('PMKID capture Step 2 mein aayega.','warn')}
-function doPmkFile(){log('PMKID download Step 2 mein aayega.','warn')}
-function stopAll(){log('Stopped.','warn')}
+async function doDeauthMon(){
+  $('deauthOut').textContent='Loading...\n';
+  var r=await api('/api/cyber/deauth');
+  if(!r.ok){slog('fail: '+r.text,'err','deauthOut');return}
+  try{
+    var j=JSON.parse(r.text);
+    $('deauthOut').textContent='';
+    var b=$('deauthBadge');
+    b.className='badge '+(j.level==='ok'?'off':'on');
+    b.textContent=j.level||'idle';
+    slog('Level: '+j.level+'  (last 10s: '+j.c10+', broadcast: '+j.b10+', ours: '+j.o10+')','info','deauthOut');
+    (j.events||[]).forEach(function(e){slog('  '+e.age+'s  '+e.type+'  '+e.src+' -> '+e.dst+'  rssi '+e.rssi+(e.ours?'  [OURS]':''),'','deauthOut')});
+    if(!j.events||!j.events.length)slog('  (no events)','warn','deauthOut');
+  }catch(e){slog('parse: '+e,'err','deauthOut')}
+}
+async function doCapStart(){
+  var r=await api('/api/cyber/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})});
+  if(r.ok){slog('Capture started.','ok','capOut');pollCap()}else slog('fail: '+r.text,'err','capOut');
+}
+async function doCapStop(){
+  await api('/api/cyber/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stop'})});
+  slog('Stopped.','warn','capOut');
+}
+async function doCapReset(){
+  await api('/api/cyber/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reset'})});
+  $('capOut').textContent='Reset.\n';
+}
+var capIv=null;
+function pollCap(){
+  if(capIv)clearInterval(capIv);
+  capIv=setInterval(async function(){
+    var r=await api('/api/cyber/capture');
+    if(!r.ok)return;
+    try{
+      var j=JSON.parse(r.text);
+      var b=$('capBadge');
+      b.className='badge '+(j.state==='capturing'?'on':'off');
+      b.textContent=j.state;
+      $('capOut').textContent='State: '+j.state+'  ch'+j.channel+'\nFrames: '+j.total+'  ring: '+j.frames+'\nM1: '+j.m1+'  M2: '+j.m2+'  M3: '+j.m3+'  M4: '+j.m4+'  PMKID: '+j.pmkid+'\n';
+      if(j.pmkid>0)slog('PMKID mil gaya! Download PMKID par click karein.','ok','capOut');
+      if(j.m1>=1 && j.m2>=1)slog('Handshake hissa mila (M1+M2). Download .pcap karein.','ok','capOut');
+    }catch(e){}
+  },2000);
+}
+async function doPmkDownload(){window.location='/api/cyber/pmkid'}
+async function doPcapDownload(){window.location='/api/cyber/pcap'}
 </script></body></html>

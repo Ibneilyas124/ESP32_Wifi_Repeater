@@ -70,6 +70,34 @@ typedef struct { int64_t t; uint8_t type; uint8_t src[6]; uint8_t dst[6]; int8_t
 static deauth_evt_t s_deauth_ring[DEAUTH_RING];
 static volatile int s_deauth_head = 0, s_deauth_count = 0, s_deauth_total = 0;
 
+/* ---- Cyber capture (passive only) ---- */
+#define CAP_RING 8
+#define CAP_MAXLEN 600
+typedef struct {
+    int64_t t;
+    uint16_t len;
+    int8_t rssi;
+    uint8_t data[CAP_MAXLEN];
+} cap_frame_t;
+static cap_frame_t s_cap_ring[CAP_RING];
+static volatile int s_cap_head = 0, s_cap_count = 0;
+static volatile bool s_cap_on = false;
+static volatile int s_cap_m1 = 0, s_cap_m2 = 0, s_cap_m3 = 0, s_cap_m4 = 0, s_cap_pmkid = 0;
+static volatile int s_cap_total = 0;
+
+static void cap_record(const uint8_t *p, uint16_t len, int8_t rssi) {
+    if (!s_cap_on || len < 24) return;
+    int idx = s_cap_head;
+    uint16_t cp = len > CAP_MAXLEN ? CAP_MAXLEN : len;
+    s_cap_ring[idx].t = esp_timer_get_time();
+    s_cap_ring[idx].len = cp;
+    s_cap_ring[idx].rssi = rssi;
+    memcpy(s_cap_ring[idx].data, p, cp);
+    s_cap_head = (s_cap_head + 1) % CAP_RING;
+    if (s_cap_count < CAP_RING) s_cap_count++;
+    s_cap_total++;
+}
+
 /* ---- upstream connection stability log ---- */
 #define DISCON_RING 10
 typedef struct { int64_t t; uint8_t reason; } discon_evt_t;
@@ -1367,13 +1395,24 @@ static esp_err_t sta_rx_counter(void *buffer, uint16_t len, void *eb) {
  * Adds counters only, never transmits anything itself. */
 
 static void wifi_sniffer_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
-    if (type != WIFI_PKT_MGMT) return;
     wifi_promiscuous_pkt_t *pkt = (wifi_promiscuous_pkt_t *)buf;
     if (pkt->rx_ctrl.sig_len < 24) return;
     uint8_t *p = pkt->payload;
     uint8_t fc0 = p[0];
     uint8_t ftype = (fc0 >> 2) & 0x03;
     uint8_t subtype = (fc0 >> 4) & 0x0F;
+
+    if (type == WIFI_PKT_DATA) {
+        if (!s_cap_on || ftype != 2) return;
+        int off = 24;
+        if (subtype & 0x08) off += 2;
+        int limit = off + 24; if (limit > (int)pkt->rx_ctrl.sig_len - 2) limit = (int)pkt->rx_ctrl.sig_len - 2;
+        for (int i = off; i < limit; i++) {
+            if (p[i] == 0x88 && p[i+1] == 0x8e) { cap_record(p, pkt->rx_ctrl.sig_len, pkt->rx_ctrl.rssi); break; }
+        }
+        return;
+    }
+    if (type != WIFI_PKT_MGMT) return;
     if (ftype != 0 || (subtype != 0x0C && subtype != 0x0A)) return; /* mgmt: deauth=0xC, disassoc=0xA */
 
     uint8_t *addr1 = p + 4, *addr2 = p + 10, *addr3 = p + 16;
@@ -1404,6 +1443,72 @@ static void deauth_monitor_apply(bool on) {
     } else {
         esp_wifi_set_promiscuous(false);
     }
+}
+
+static void cap_set(bool on) {
+    s_cap_on = on;
+    wifi_promiscuous_filter_t filt;
+    if (on) {
+        filt.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_DATA;
+        esp_wifi_set_promiscuous_filter(&filt);
+        esp_wifi_set_promiscuous_rx_cb(wifi_sniffer_cb);
+        esp_wifi_set_promiscuous(true);
+    } else {
+        char v[4]; get_setting("deauth_monitor", v, sizeof(v));
+        if (v[0] == '1') {
+            filt.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT;
+            esp_wifi_set_promiscuous_filter(&filt);
+            esp_wifi_set_promiscuous_rx_cb(wifi_sniffer_cb);
+            esp_wifi_set_promiscuous(true);
+        } else {
+            esp_wifi_set_promiscuous(false);
+        }
+    }
+}
+
+static inline uint16_t rd_le16(const uint8_t *p) { return (uint16_t)p[0] | ((uint16_t)p[1] << 8); }
+
+static int eapol_classify(const uint8_t *f, uint16_t len, uint8_t *pmkid_out, uint8_t bssid_out[6], uint8_t sta_out[6]) {
+    if (len < 24 + 8 + 4 + 1) return 0;
+    uint8_t fc0 = f[0];
+    if (((fc0 >> 2) & 0x03) != 2) return 0;
+    uint8_t subtype = (fc0 >> 4) & 0x0F;
+    int off = 24;
+    if (subtype & 0x08) off += 2;
+    if (len < off + 8 + 4) return 0;
+    if (!(f[off] == 0x88 && f[off+1] == 0x8e)) return 0;
+    const uint8_t *eapol = f + off + 8;
+    uint16_t eapol_len = rd_le16(eapol + 2);
+    if (eapol_len < 4 + 4 + 16) return 0;
+    uint8_t ptype = eapol[1];
+    if (ptype != 3) return 0;
+    const uint8_t *ek = eapol + 4;
+    uint16_t kinfo = rd_le16(ek);
+    int key_ack = (kinfo >> 7) & 1;
+    int key_mic = (kinfo >> 8) & 1;
+    uint8_t tods = f[1] & 0x01, fromds = (f[1] >> 1) & 0x01;
+    if (tods && !fromds) { memcpy(bssid_out, f+4, 6); memcpy(sta_out, f+10, 6); }
+    else if (!tods && fromds) { memcpy(bssid_out, f+10, 6); memcpy(sta_out, f+4, 6); }
+    else { memcpy(bssid_out, f+16, 6); memcpy(sta_out, f+4, 6); }
+    if (key_ack && !key_mic) {
+        uint16_t kdlen = rd_le16(ek + 93);
+        const uint8_t *kd = ek + 95;
+        uint16_t kdmax = eapol_len - 4 - 95;
+        if (kdlen > kdmax) kdlen = kdmax;
+        for (uint16_t i = 0; i + 22 <= kdlen; i++) {
+            if (kd[i] == 0xdd && kd[i+1] == 0x14) {
+                if (kd[i+2] == 0x00 && kd[i+3] == 0x0f && kd[i+4] == 0xac && kd[i+5] == 0x04) {
+                    memcpy(pmkid_out, kd + i + 6, 16);
+                    return 5;
+                }
+            }
+        }
+        return 1;
+    }
+    if (!key_ack && key_mic) return 2;
+    if (key_ack && key_mic) return 3;
+    if (!key_ack && !key_mic) return 4;
+    return 0;
 }
 
 
@@ -3475,6 +3580,125 @@ static esp_err_t cyber_get_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+/* forward declarations (yeh functions file mein baad mein hain) */
+static esp_err_t scan_get_handler(httpd_req_t *req);
+static esp_err_t deauth_get_handler(httpd_req_t *req);
+
+static void mac_fmt(const uint8_t *m, char *out) {
+    snprintf(out, 18, "%02X:%02X:%02X:%02X:%02X:%02X", m[0],m[1],m[2],m[3],m[4],m[5]);
+}
+
+static bool cyber_session_ok(httpd_req_t *req) {
+    if (check_session(req)) return true;
+    return cyber_check_session(req);
+}
+
+static esp_err_t cyber_scan_start_handler(httpd_req_t *req) {
+    if (!cyber_session_ok(req)) return require_session_api(req);
+    if (s_scan_state != 1) {
+        s_scan_state = 1;
+        if (xTaskCreate(scan_task, "scan", 4096, NULL, 4, NULL) != pdPASS) s_scan_state = 2;
+    }
+    return send_result(req, true, NULL);
+}
+
+static esp_err_t cyber_scan_get_handler(httpd_req_t *req) {
+    if (!cyber_session_ok(req)) return require_session_api(req);
+    return scan_get_handler(req);
+}
+
+static esp_err_t cyber_deauth_handler(httpd_req_t *req) {
+    if (!cyber_session_ok(req)) return require_session_api(req);
+    return deauth_get_handler(req);
+}
+
+static esp_err_t cyber_capture_handler(httpd_req_t *req) {
+    if (!cyber_session_ok(req)) return require_session_api(req);
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "state", s_cap_on ? "capturing" : "idle");
+    cJSON_AddNumberToObject(root, "frames", s_cap_count);
+    cJSON_AddNumberToObject(root, "total", s_cap_total);
+    cJSON_AddNumberToObject(root, "m1", s_cap_m1);
+    cJSON_AddNumberToObject(root, "m2", s_cap_m2);
+    cJSON_AddNumberToObject(root, "m3", s_cap_m3);
+    cJSON_AddNumberToObject(root, "m4", s_cap_m4);
+    cJSON_AddNumberToObject(root, "pmkid", s_cap_pmkid);
+    uint8_t ch=0; wifi_second_chan_t sc;
+    esp_wifi_get_channel(&ch,&sc);
+    cJSON_AddNumberToObject(root, "channel", ch);
+    return send_json(req, root);
+}
+
+static esp_err_t cyber_capture_post_handler(httpd_req_t *req) {
+    if (!cyber_session_ok(req)) return require_session_api(req);
+    char buf[128];
+    read_body(req, buf, sizeof(buf));
+    cJSON *j = cJSON_Parse(buf);
+    if (!j) return send_result(req, false, "bad json");
+    cJSON *act = cJSON_GetObjectItem(j, "action");
+    if (!cJSON_IsString(act)) { cJSON_Delete(j); return send_result(req,false,"no action"); }
+    const char *a = act->valuestring;
+    if (strcmp(a, "start") == 0) { s_cap_m1=s_cap_m2=s_cap_m3=s_cap_m4=s_cap_pmkid=0; s_cap_total=0; cap_set(true); }
+    else if (strcmp(a, "stop") == 0) { cap_set(false); }
+    else if (strcmp(a, "reset") == 0) { s_cap_head=0; s_cap_count=0; s_cap_total=0; }
+    cJSON_Delete(j);
+    return send_result(req, true, NULL);
+}
+
+static esp_err_t cyber_pmkid_get_handler(httpd_req_t *req) {
+    if (!cyber_session_ok(req)) return require_session_api(req);
+    char out[1024]; size_t pos = 0;
+    int n = s_cap_count;
+    int found = 0;
+    for (int i = 0; i < n && pos < sizeof(out)-200; i++) {
+        int idx = ((s_cap_head - 1 - i) % CAP_RING + CAP_RING) % CAP_RING;
+        uint8_t pmkid[16]; uint8_t bssid[6], sta[6];
+        int c = eapol_classify(s_cap_ring[idx].data, s_cap_ring[idx].len, pmkid, bssid, sta);
+        if (c == 5) {
+            pos += snprintf(out+pos, sizeof(out)-pos, "WPA*01*");
+            for (int k=0;k<16;k++) pos += snprintf(out+pos, sizeof(out)-pos, "%02x", pmkid[k]);
+            pos += snprintf(out+pos, sizeof(out)-pos, "*");
+            for (int k=0;k<6;k++) pos += snprintf(out+pos, sizeof(out)-pos, "%02x", bssid[k]);
+            pos += snprintf(out+pos, sizeof(out)-pos, "*");
+            for (int k=0;k<6;k++) pos += snprintf(out+pos, sizeof(out)-pos, "%02x", sta[k]);
+            pos += snprintf(out+pos, sizeof(out)-pos, "*\n");
+            found++;
+        }
+    }
+    httpd_resp_set_type(req, "text/plain");
+    if (found == 0) return httpd_resp_sendstr(req, "# no PMKID captured yet (need EAPOL M1 from target AP on current channel)");
+    return httpd_resp_send(req, out, pos);
+}
+
+static esp_err_t cyber_pcap_get_handler(httpd_req_t *req) {
+    if (!cyber_session_ok(req)) return require_session_api(req);
+    static const uint8_t ghdr[24] = {
+        0xd4,0xc3,0xb2,0xa1, 0x02,0x00,0x04,0x00,
+        0,0,0,0, 0,0,0,0, 0xff,0xff,0,0, 0x69,0x00,0,0
+    };
+    httpd_resp_set_type(req, "application/octet-stream");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=cyber-capture.pcap");
+    httpd_resp_send_chunk(req, (const char*)ghdr, 24);
+    int n = s_cap_count;
+    for (int i = 0; i < n; i++) {
+        int idx = ((s_cap_head - 1 - i) % CAP_RING + CAP_RING) % CAP_RING;
+        uint8_t pmkid[16]; uint8_t bssid[6], sta[6];
+        int c = eapol_classify(s_cap_ring[idx].data, s_cap_ring[idx].len, pmkid, bssid, sta);
+        if (c == 0 || c == 5) continue;
+        uint32_t sec = (uint32_t)(s_cap_ring[idx].t / 1000000);
+        uint32_t usec = (uint32_t)(s_cap_ring[idx].t % 1000000);
+        uint32_t caplen = s_cap_ring[idx].len;
+        uint32_t origlen = caplen;
+        uint8_t ph[16];
+        memcpy(ph, &sec, 4); memcpy(ph+4, &usec, 4); memcpy(ph+8, &caplen, 4); memcpy(ph+12, &origlen, 4);
+        httpd_resp_send_chunk(req, (const char*)ph, 16);
+        httpd_resp_send_chunk(req, (const char*)s_cap_ring[idx].data, caplen);
+    }
+    httpd_resp_send_chunk(req, NULL, 0);
+    return ESP_OK;
+}
+
+
 
 /* ================= WiFi Analyzer (scan) ================= */
 
@@ -4187,7 +4411,7 @@ static void start_webserver(void) {
     blocklist_load();
     { char ra[4]; get_setting("remote_admin", ra, sizeof(ra)); s_remote_admin_on = (ra[0] != '0'); }
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 38;
+    config.max_uri_handlers = 45;
     config.stack_size = 8192;
     config.open_fn = remote_gate_open;   /* remote_admin OFF: upstream IP wale connections yahin band */
     config.lru_purge_enable = true;   /* sockets bhar jayen to sab se purana idle socket band: admin page hang fix */
@@ -4222,6 +4446,13 @@ static void start_webserver(void) {
         {.uri = "/tools",              .method = HTTP_GET,  .handler = tools_get_handler},
         {.uri = "/cyber",              .method = HTTP_GET,  .handler = cyber_get_handler},
         {.uri = "/api/cyber/auth",     .method = HTTP_POST, .handler = cyber_auth_post_handler},
+        {.uri = "/api/cyber/scan/start",.method = HTTP_POST, .handler = cyber_scan_start_handler},
+        {.uri = "/api/cyber/scan",     .method = HTTP_GET,  .handler = cyber_scan_get_handler},
+        {.uri = "/api/cyber/deauth",   .method = HTTP_GET,  .handler = cyber_deauth_handler},
+        {.uri = "/api/cyber/capture",  .method = HTTP_GET,  .handler = cyber_capture_handler},
+        {.uri = "/api/cyber/capture",  .method = HTTP_POST, .handler = cyber_capture_post_handler},
+        {.uri = "/api/cyber/pmkid",    .method = HTTP_GET,  .handler = cyber_pmkid_get_handler},
+        {.uri = "/api/cyber/pcap",     .method = HTTP_GET,  .handler = cyber_pcap_get_handler},
         {.uri = "/api/scan/start",     .method = HTTP_POST, .handler = scan_start_post_handler},
         {.uri = "/api/scan",           .method = HTTP_GET,  .handler = scan_get_handler},
         {.uri = "/api/deauth",         .method = HTTP_GET,  .handler = deauth_get_handler},
