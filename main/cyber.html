@@ -17,10 +17,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
 pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;font-size:12px;overflow:auto;max-height:320px;margin:0;white-space:pre-wrap}
 .note{font-size:12px;color:#8b949e;margin-top:6px}
 .ok{color:#3fb950}.err{color:#f85149}.warn{color:#d29922}
+.login{max-width:340px;margin:60px auto}
 </style></head><body>
 <div class="top"><h1>&#128272; Cyber Tools</h1><a href="/admin">&larr; Admin</a></div>
-<div class="wrap">
 
+<div id="loginView" class="login card">
+  <h2>Cyber Login</h2>
+  <div class="row"><input id="pw" type="password" placeholder="Password" autofocus></div>
+  <div class="row"><button onclick="doLogin()" style="width:100%">Login</button></div>
+  <div id="loginMsg" class="err" style="font-size:12px;margin-top:8px"></div>
+</div>
+
+<div id="toolView" class="wrap" style="display:none">
 <div class="card">
   <h2>Target Scan</h2>
   <div class="row"><button id="bScan" onclick="doScan()">Scan Networks</button><button class="g" onclick="clearOut()">Clear</button></div>
@@ -31,7 +39,7 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;f
   <h2>Deauth Attack</h2>
   <div class="row"><input id="dBssid" placeholder="BSSID (aa:bb:cc:dd:ee:ff)"><input id="dCh" placeholder="Channel" style="flex:0 0 90px"></div>
   <div class="row"><button class="r" id="bDeauth" onclick="doDeauth()">Start Deauth</button><button class="g" onclick="stopAll()">Stop</button></div>
-  <div class="note">Bhejne wala feature Step 2 mein aayega (ESP-IDF injection restriction). Abhi sirf detect-list dikhegi.</div>
+  <div class="note">Bhejne wala feature Step 2 mein aayega. Abhi sirf detect-list dikhegi.</div>
 </div>
 
 <div class="card">
@@ -47,10 +55,26 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;f
   <div class="row"><button id="bPmk" onclick="doPmk()">Start PMKID</button><button class="g" onclick="stopAll()">Stop</button><button class="g" onclick="doPmkFile()">Download</button></div>
   <div class="note">Step 2 mein aayega. Abhi placeholder.</div>
 </div>
-
 </div>
+
 <script>
 function $(id){return document.getElementById(id)}
+async function doLogin(){
+  var p=$('pw').value;
+  if(!p){$('loginMsg').textContent='Password likhein';return}
+  try{
+    var r=await fetch('/api/cyber/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});
+    if(r.ok){
+      $('loginView').style.display='none';
+      $('toolView').style.display='block';
+      log('Logged in.','ok');
+    }else{
+      $('loginMsg').textContent='Galat password';
+    }
+  }catch(e){$('loginMsg').textContent='Error: '+e}
+}
+$('pw').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
+
 function log(s,cls){var o=$('out');var d=document.createElement('div');if(cls)d.className=cls;d.textContent=s;o.appendChild(d);o.scrollTop=o.scrollHeight}
 function clearOut(){$('out').textContent=''}
 async function api(path,opt){try{var r=await fetch(path,opt);var t=await r.text();return {ok:r.ok,status:r.status,text:t}}catch(e){return {ok:false,status:0,text:String(e)}}}
