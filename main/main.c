@@ -3469,12 +3469,6 @@ static esp_err_t cyber_auth_post_handler(httpd_req_t *req) {
 }
 
 static esp_err_t cyber_get_handler(httpd_req_t *req) {
-    if (!cyber_check_session(req)) {
-        httpd_resp_set_status(req, "302 Found");
-        httpd_resp_set_hdr(req, "Location", "/admin");
-        httpd_resp_send(req, "", 0);
-        return ESP_OK;
-    }
     ua_capture(req);
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, cyber_html_start, HTTPD_RESP_USE_STRLEN);
