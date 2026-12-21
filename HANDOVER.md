@@ -1,10 +1,13 @@
-# WIFI REPEATER HANDOVER v3 (FINAL) - ESP32 NAT Repeater (Sarfraz Qureshi / "IBN E ILYAS Technologies")
+# WIFI REPEATER HANDOVER v4 - ESP32 NAT Repeater (Sarfraz Qureshi / "IBN E ILYAS Technologies")
 
-Tayyar: 2026-11-12 (update 2026-11-13: failed login log; 2026-12-02: whitelist Edit button) | FW_VERSION "2.1.0" | Online-update build number FW_BUILD (workflow "Stamp build number" se)
-Source: v2 handover + 2026-11-11/12 ka poora chat. Jis cheez ko Claude ne khud nahi dekha uske saamne "(Sarfraz ne confirm kiya)" ya "(unverified)" likha hai.
+Tayyar: 2026-12-21 | FW_VERSION "2.1.0" | Online-update build number FW_BUILD (workflow "Stamp build number" se)
+Source: v3 handover (2026-11-12 se 12-02) + 2026-12 ka poora chat (failover, LED, Setup Mode, Flasher, hardware, Ethernet, Marketplace). Jis cheez ko Claude ne khud nahi dekha uske saamne "(Sarfraz ne confirm kiya)" ya "(unverified)" likha hai.
 
-**HEAD commit:** yeh file likhte waqt Claude ko aakhri commit ka hash pata nahi (router panel commit, `4d741bb` ke baad). Naye chat mein `git log -3 --oneline` se dekho.
-**Sab se pehle yaad rakho:** Sarfraz ne aakhri build device par chala kar kaha "Repeater perfectly kaam kar raha hai". Is liye neeche ki sab cheezein device par chal rahi hain. Lekin **build-135 ke baad ke commits ka Actions green Claude ne API se nahi dekha** (device par chalna hi saboot hai). Naye chat mein pehle HEAD ka run API se check karo.
+**Aakhri firmware commit (is file ke waqt):** `32abce3` = tag `build-160` (Flasher). Is ke baad sirf doc commits aate hain (har push naya build banata hai). Naye chat mein `git log -3 --oneline` aur section 12 ka command chalao.
+**Sab se pehle yaad rakho:**
+1. Build-153 se 160 ke 8 naye code badlaav (section 17-21) Actions par GREEN hain (Sarfraz ne "Greened successfully" kaha). Device par Sarfraz ne sirf itna kaha: "tamam indications theek kaam kar rahe hain" (blue LED). Failover ki asal speed, password fill, Setup Mode ki dBm, Flasher ka tafseeli device test BAQI hai (section 5).
+2. **Sarfraz ke board ka USB kharab hai** (PC aur phone dono detect nahi karte). Repeater chal raha hai aur admin page se OTA update hota hai. USB-TTL se recovery ka plan section 22 mein hai.
+3. Ethernet abhi BANA NAHI (section 23: hardware ka intezar, rukawat ESP32 NAT speed hai).
 
 ---
 
@@ -13,6 +16,7 @@ Source: v2 handover + 2026-11-11/12 ka poora chat. Jis cheez ko Claude ne khud n
 1. Yeh poori file paste karo.
 2. Claude section 12 ka command chalwaye (fetch + status + log + Actions HEAD run + latest release). Fetch fail ho to "sync hai" / "green hai" mat kehna.
 3. Phir Sarfraz se poocho ke aaj kya karna hai. Section 9 mein baqi kaam ki list hai.
+4. Repo ka clone sandbox mein banao aur edit script wahan test karo (section 1, v4 asool). Hardware ki halat (USB kharab) section 22 mein; Ethernet section 23; Marketplace section 24.
 
 ---
 
@@ -21,7 +25,7 @@ Source: v2 handover + 2026-11-11/12 ka poora chat. Jis cheez ko Claude ne khud n
 **Format**
 - Jawab Roman Urdu / Hinglish mein.
 - Termux command ek-ek block mein, code block with language tag. Explanation code block ke bahar.
-- Sarfraz ke paas LAPTOP NAHI, sirf Android phone (Termux). Browser mein admin `192.168.4.1/admin`.
+- Sarfraz ke paas LAPTOP NAHI, sirf Android phone (Termux). Browser mein admin `192.168.4.1/admin`. (2026-12: purane flash PC par karta tha, PC tak access hai, yaqeen nahi kaunsa.)
 - Sarfraz ki Claude usage limit kam hoti hai: kam se kam messages, kam commands.
 - Screenshot bhejte waqt IMEI / private cheez crop kar de (aik baar IMEI nazar aa gaya tha).
 
@@ -54,6 +58,15 @@ Source: v2 handover + 2026-11-11/12 ka poora chat. Jis cheez ko Claude ne khud n
 - File ke andar build number likhne ke liye naya commit NAHI banana (har push naya build banata hai, silsila khatam nahi hota). Doc-only push ke baad firmware wahi rehta hai; aakhri firmware-code build git log -1 -- main/ se dekho.
 - Naye chat mein sab se bade build number wali file paste karo. Claude ki memory Sarfraz ke account mein band hai, is liye yeh rule yahan likha hai.
 
+**Is chat (2026-12) mein jo naye asool/sabaq bane**
+- Script ka tareeqa: Claude `.sh` file banata hai, Sarfraz `bash ~/storage/downloads/<naam>.sh` chalata hai. Andar: `~/work-tmp/edit.js` (anchors count==1), admin.html ke `<script>` blocks par `node --check`, `git add main/main.c main/admin.html HANDOVER.md`, commit, push (retry), Actions wait, `git tag --points-at` se N, handover copy, clipboard.
+- **Claude ke sandbox mein repo clone ho sakta hai** (github.com allowed): edit script copy par chala kar dekho, C ke naye hisse ko mock stubs ke saath `gcc -fsyntax-only` karo, pure math (signal levels) gcc se unit-test karo. Poora ESP-IDF build wahan nahi hota; asli compile Actions par.
+- **Script ki ghaltiyan jo hui (dobara na ho):** (1) `git add` mein `main/admin.html` shamil nahi tha, is liye build-155 mein sirf `main.c` gaya aur `admin.html` ka hissa build-156 mein (commit `4e753c0`). (2) Commit message purani script se copy ho gaya, is liye build-155 aur build-157 ke commit ka naam "LED: blue solid when AP up..." galat hai (code sahi, sirf history ka naam). Ab commit message `re.sub` se set karo aur grep se verify karo. Force push nahi kiya.
+- Termux mein `esptool` ka `sys.VERSION` error = pyserial ka masla (`pip uninstall -y serial pyserial; pip install pyserial`), lekin Termux se USB-TTL se flash mumkin nahi (Android serial port nahi deta). Flash PC par.
+- Sarfraz ko chhoti, saaf, aasan description pasand hai (Marketplace text). Wo "plz" kehta hai jab Claude mana kare; mehfooz faisle par qayam raho, wajah wazeh batao aur mehfooz raasta do (raw flasher ka misal, section 8).
+- Pehle sasti jaanch, phir mehnga kaam: Trial mode, multimeter se voltage, `chip_id`/backup pehle.
+- PC: Sarfraz ne kaha purane flash ke liye PC par CP2102 driver lagana parta tha, yani PC tak access hai (kaunsa PC / kitni der, poochna baqi). Roz ka kaam abhi bhi Android + Termux se.
+
 **Sachchai**
 - Apni ghalti turant maano (is chat ki: Android 10 ka source galat bataya tha, repo rename par `-L` bhoolna, poll.h).
 - Andaze ko andaza kaho (misal: heap hadd 60000/24000).
@@ -70,6 +83,7 @@ Source: v2 handover + 2026-11-11/12 ka poora chat. Jis cheez ko Claude ne khud n
 - Defaults: WiFi `Sarfraz` / `Sarfraz1`, admin login `Sarfraz` / `admin`. Repeater AP IP 192.168.4.1 (setting `ap_ip`). DNS jo clients ko milta hai: `dns1` (default 8.8.8.8). Repeater ka DHCP hostname setting `hostname`.
 - Release assets: `esp32-wifi-repeater.bin` (online/manual update ke liye), `full-flash-0x0.bin`, `full-flash-padded-0x0.bin`, `bootloader.bin`, `partition-table.bin`. **Update ke liye sirf `esp32-wifi-repeater.bin`**, full-flash wali nahi.
 - Admin menu SECS: home p-home; sys p-info,d-usage,d-speed,d-stab,d-diag; adv d-wifi,d-wl,d-block,d-adv,d-backup,d-ota,d-danger.
+- Partitions (`partitions.csv`, 4 MB): nvs 0x9000/0x6000, phy_init 0xf000/0x1000, otadata 0x10000/0x2000, ota_0 0x20000/0x1E0000, ota_1 0x200000/0x1E0000 (koi factory/storage nahi). `max_uri_handlers` 36, abhi 35 URI registered. Blue LED GPIO2, BOOT button GPIO0.
 
 ---
 
@@ -183,12 +197,22 @@ Sab Sarfraz ne device par chala kar confirm kiya, jahan likha ho "Claude ne dekh
 6. Failed login log ka 24 ghante auto-delete abhi test nahi hua: 2026-11-13 ke purane "0.0.0.0" wale rows (14:51 se 15:01) 2026-11-14 ko ghayab hone chahiye. Factory reset par `flog` ka haal bhi dekho.
 7. Connection History (3.10): do phones connect/disconnect karo, section mein rows (naam, model, MAC/IP, Connected/Disconnected/Duration, AM/PM), "Still connected" wali row, repeater reboot ke baad "Repeater restarted", 24 ghante auto-delete, factory reset par saaf, install ke baad `free_heap` (`192.168.4.1/api/status`) pehle se kitna kam hua.
 
+8. (build-153) Failover ki asal speed: connected upstream band karo, phir `192.168.4.1/api/status` se `discon_log` aur `session_uptime_s` paste karo. Target 15-20 sec; pehle 60-90 sec lagte the (wajah poori tarah samajh nahi aayi, section 17).
+9. (build-155/156) Upstream WiFi mein 5 slots ke passwords bhare nazar aate hain (dots, SHOW se saaf); slot 4/5 mein naya network add karo, baqi bina dobara password likhe connect hon.
+10. (build-154/157/158) Blue LED: boot par solid, upstream se judne par slow blink, internet par bohat tez; `led_enable` off -> restart -> LED band; on -> wapas. (Sarfraz ne kaha indications theek hain, lekin led_enable ka alag test nahi bataya.)
+11. (build-159) Setup Mode: admin page ka dBm kisi phone ke WiFi analyzer se milao (ESP32 RSSI ~+-3-5 dB); level aur blink rate; mode ke dauran repeater ki WiFi 5-10 min stable; restart par OFF.
+12. (build-160) Flasher: dost ka app `.bin` **Trial** mein chalao; reset/bijli ke baad repeater wapas aaye. **Permanent sirf tab, jab USB-TTL se board recoverable ho.**
+13. Speed test: phone se router ke paas wali WiFi par aur repeater ki WiFi par (Ethernet ka faisla isi par, section 23).
+14. USB-TTL recovery (section 22): CH341A TTL mode ka COM port, divider ka voltage, `chip_id`, `read_flash` backup.
+
 
 ---
 
 ## 6. FEATURES (mukammal list)
 
 Huawei-style design (login, admin, tools), Connected Devices (DHCP hostname, UA brand/model/OS, OUI vendor, first seen, ab Android version DHCP option 60 se, device label), OTA manual upload (/api/ota, ota_0 0x20000 + ota_1 0x200000, rollback), **Online update (GitHub)**, guest "Request access" (Home par `#reqList`), Whitelist + schedule, Website Block List, Failover backup upstream + primary-return, One-Click Diagnosis, Config Export/Import (file se, blocklist shamil), Repeater Management panel (router click), factory reset (driver WiFi bhi saaf), upstream offline red status, Failed Login Attempts log, Connection History, 5 upstream networks, Remote admin switch, Whitelist Edit button. Tafseel purani handover / FEATURES.md mein.
+
+**v4 ke naye features (build-153 se 160):** tez upstream failover, blue LED status system (solid / slow / tez blink, admin se on/off), upstream passwords admin page mein bhare nazar aate hain, Upstream Setup Mode (dBm ke hisaab se LED), Flasher (doosra app firmware, Trial/Permanent). Marketplace ke liye chhoti description section 24 mein.
 
 ---
 
@@ -205,7 +229,11 @@ Huawei-style design (login, admin, tools), Connected Devices (DHCP hostname, UA 
 
 ## 8. CHHOR DIYA / NAHI BANEGA (jab tak Sarfraz khud na kahe, dobara mat sujhao)
 
-Per-device download count; Telegram alert; Google Drive backup; AI chat page; Ethernet port.
+Per-device download count; Telegram alert; Google Drive backup; AI chat page.
+
+**Ethernet:** pehle yahan "nahi banega" likha tha, magar 2026-12 mein Sarfraz ne khud poocha. Ab "hardware ka intezar" hai (section 23), kuch banaya nahi gaya.
+
+**Raw multi-file flasher (bootloader/partition table/storage offsets likhne wala, 4 blanks ke saath) - Claude ne 3 baar mana kiya, dobara mat banao jab tak board USB-TTL se recoverable na ho.** Wajah: (a) ESP-IDF default mein (`SPI_FLASH_DANGEROUS_WRITE` = abort, v5.2 Kconfig se padha) app ko bootloader, partition table aur chalti app wali jagah likhne par abort kar deta hai; isay chalane ke liye hifazati setting band karni parti; (b) foreign app 0x10000 par jati hai jo hamare otadata (0x10000) aur chalte code ke qareeb/oopar hai; (c) beech mein bijli jaye to half-erased flash; (d) test ka zariya nahi, USB kharab. Sahi raasta: PC par esptool / Flash Download Tool, USB-TTL ke saath. Aap ke dost ka firmware (naam maloom nahi) mein bootloader + partition + storage files hain, isliye wohi raasta.
 
 ---
 
@@ -214,6 +242,13 @@ Per-device download count; Telegram alert; Google Drive backup; AI chat page; Et
 Admin APIs (login zaroori): /api/status /api/whitelist (add/remove/label/edit) /api/settings /api/wifi /api/usage /api/speedhistory /api/kick /api/reboot /api/factory_reset /api/config/export /api/config/import /api/logout /api/me /api/ota /api/blocklist /api/requests /api/update /api/update/start. Bina login: /api/request, /api/speedhistory. Tools: /api/scan(+/start) /api/deauth /api/ping /api/speed /api/upspeed /api/diag(+/start). `require_session_api(req)` har login-wala handler ki pehli line; helpers `send_result`, `send_json`, `restart_soon`, `read_body`.
 `/api/status` mein ab: fw, sta_connected, sta_ip, uptime_s, free_heap, sta_ssid, on_backup, sta_ssid2, ap_ip, clients[{mac,ip,name,vendor,model,first_ago_s,conn_s,os,brand,rssi,authorized}], whitelist, session_uptime_s, discon_total, discon_log, fail_log[{ip,mac,dev,model,brand,os,vendor,pw,cnt,ts,ago_s}]. (Build number `cur` sirf `/api/update` mein hai; `/api/status` mein nahi. Chahein to status mein jod sakte hain.)
 `/api/update` states: 0 idle, 1 checking, 2 available, 3 up to date, 4 installing, 5 done, 6 error.
+
+**v4 ke naye API / fields:**
+- `POST /api/sigmode` `{on:true|false}` (admin login): Upstream Setup Mode (35wan URI handler, `max_uri_handlers` 36; ab sirf 1 jagah baqi).
+- `/api/status` mein naye: `sig_mode`, aur mode ON ho to `sig_level` (-1 / 0..5), `sig_dbm` (average, 1 decimal), `sig_now`, `sig_n`.
+- `/api/status?wifi=1` (sirf admin session, pehli load par): `sta_pws[5]` (5 slots ke saved passwords). `?hist=1` aur `?wifi=1` saath bhi chalte hain (query buffer 24 byte).
+- `POST /api/ota?flasher=1&mode=trial|permanent&confirm=FLASH`: Flasher. Bina query ke purana normal OTA. Flasher ka jawab JSON `{ok, name, ver, mode}`.
+- Settings table mein naya `led_enable` (bool, default 1, group network).
 
 ---
 
@@ -255,7 +290,9 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 
 **Update ka device par tareeqa:** Admin > Advanced > Firmware Update > "Check for update" > "Update now" (~30 sec, reconnect) > dobara Check: "Up to date (build #N)".
 
-**Aakhri CHECKPOINT (2026-12-02):** Sync check (Claude ne dekha): HEAD build-150 tha, origin ke saath sync, Actions API se HEAD `success`, latest release build-150. Phir whitelist Edit button bana (section 16), device par Sarfraz ne confirm kiya. Naye features ke device tests BAQI: Connection History (3.10/section 5 test 7), 5 upstream networks (14), Remote admin switch (15), plus free_heap napna (`192.168.4.1/api/status`). Khule masle wahi: subnet overlap (4.1), rollback test, hardware BOOT reset, labels export, SNTP sirf aik baar, docs (FEATURES/FLASH_AND_TEST/README), battery indicator (13).
+**Aakhri CHECKPOINT (2026-12-21):** HEAD firmware `32abce3` = build-160 (Flasher), Actions green (Sarfraz ne kaha; Claude ne API se nahi dekha kyunke API rate limit aa gaya). Builds: 153 failover, 154 LED, 155+156 passwords, 157 internet-LED, 158 led_enable, 159 Setup Mode, 160 Flasher. Sarfraz ne device par kaha "tamam indications theek kaam kar rahe hain". Baqi: section 5 ke tests 8-14. Board ka USB kharab; CH340 module (~1 hafta) aur resistors (2026-12-21 ko Sarfraz khareedega) ka intezar. Ethernet module (W5500) mangwane ka irada.
+
+**Pichhla CHECKPOINT (2026-12-02):** Sync check (Claude ne dekha): HEAD build-150 tha, origin ke saath sync, Actions API se HEAD `success`, latest release build-150. Phir whitelist Edit button bana (section 16), device par Sarfraz ne confirm kiya. Naye features ke device tests BAQI: Connection History (3.10/section 5 test 7), 5 upstream networks (14), Remote admin switch (15), plus free_heap napna (`192.168.4.1/api/status`). Khule masle wahi: subnet overlap (4.1), rollback test, hardware BOOT reset, labels export, SNTP sirf aik baar, docs (FEATURES/FLASH_AND_TEST/README), battery indicator (13).
 
 **Pichhla CHECKPOINT (2026-11-13):** "Failed login log (waqt/naam/MAC/IP/password, NVS, 24h) device par confirm (Sarfraz); 24h auto-delete test baqi. Pichhla: Router click panel + grey dot reboot push, device par perfect (Sarfraz). Online update, diagnosis fix, Android 11, device label, backup file, reset+esp_wifi_restore, red offline sab device par confirm. Khule: subnet overlap fix, hardware reset check, rollback test, docs update. Naye commits ka Actions green API se unverified."
 
@@ -304,64 +341,131 @@ termux-clipboard-set < ~/work-tmp/last_out.txt && echo "COPIED OK" || echo "COPY
 
 ---
 
-## 17. FAST UPSTREAM FAILOVER - code badla, device test BAQI
-- Masla (Sarfraz): upstream offline hone par agli par jane mein 1 - 1.5 min. Target 15-20 sec.
-- main.c: STA_FAILOVER_FAILS 5 -> 2; uppick scan mein koi saved network na dikhe to aik baar dobara scan.
-- 15-20 sec andaza hai, napa nahi. Napne ka tareeqa: /api/status mein discon_log aur session_uptime_s.
-- Trade-off: upstream ka chhota jhatka bhi backup par le ja sakta hai (upar wala ~5 min mein wapas).
-- WiFi on par internet band ho to failover nahi hota (pehle bhi nahi tha).
+## 17. FAST UPSTREAM FAILOVER (build-153) - code badla, device test BAQI
+- Masla (Sarfraz): upstream band hone par agli upstream par connect hone mein 1-1.5 min. Target 15-20 sec.
+- Code se andaza (napa nahi): beacon timeout ~6 sec (ESP-IDF default, andaza) + 5 koshishein x (1 sec + scan ~2.5-3 sec) ~15 sec + `uppick` scan+connect+DHCP ~8-10 sec = ~30 sec. Sarfraz ko 60-90 sec lagte the, farq poori tarah samajh nahi aaya (shak: scan miss par andhi rotation, ya naye upstream ka channel alag hone par repeater ki apni WiFi/phones ka dobara judna).
+- Fix (`main/main.c`): `STA_FAILOVER_FAILS` 5 -> 2; `upstream_pick_task` mein agar scan ke baad koi saved network nazar na aaye to 500 ms baad aik aur scan, phir hi rotation. Pick logic wahi: sab se upar nazar aane wala slot (jo abhi wala nahi).
+- Napne ka tareeqa: `192.168.4.1/api/status` mein `discon_log` + `session_uptime_s` (pehli disconnect ka waqt aur naye session ki umar ka farq repeater ki failover speed hai; phone ka dobara judna alag).
+- Trade-off: upstream ka chhota jhatka bhi backup par le ja sakta hai; upar wala ~5 min mein wapas (`primary_return_task`).
+- Jo nahi hota: upstream WiFi chal raha ho par internet band ho to failover nahi hota (pehle bhi nahi tha).
 
 ---
 
-## 18. BLUE LED STATUS INDICATOR - code badla, device test BAQI
-- Maqsad (Sarfraz): upstream se connect hone ki indication, aur battery kam hone par (brownout) pata chale. Hardware ke bagair.
-- main.c: task led_status_task (stack 2048, prio 2, app_main mein button_task ke baad). Blue LED GPIO2: AP chal raha + upstream nahi = SOLID ON; upstream connected (s_sta_connected) = BLINK 500ms on/500ms off. s_led_override factory-reset blink ke dauran task ko chup karata hai.
-- Red power LED software se control nahi hoti. Battery kam ho kar brownout aaye to repeater reset hota hai (blue bujh jati hai, phir boot par solid) - yeh sirf indication hai, napa nahi jata.
-- Unverified: compile aur device test nahi hua. Blink asal mein 'upstream ka IP mil gaya' par chalti hai, internet par nahi.
+## 18. BLUE LED SYSTEM (GPIO2) (builds 154, 157, 158, 159) - code badla; Sarfraz: "tamam indications theek kaam kar rahe hain"
+- Hardware: DevKit V1 ki blue LED GPIO2 (`LED_GPIO`). **Red power LED software se control nahi hoti** (GPIO se juri nahi). Brownout par repeater reset hota hai, blue bujh kar boot par solid.
+- Tasks (`main/main.c`, `button_task` se pehle): `led_status_task` (stack 3072, prio 2, 100 ms tick) aur `inet_check_task` (stack 3072, prio 2). `app_main` mein `button_task` ke baad banate hain.
+- Priority (oopar wali neeche walon par ghalib):
+  1. Factory-reset BOOT-hold blink (`s_led_override`).
+  2. Upstream Setup Mode ON ho to section 20 ka signal meter (`led_enable` off ho tab bhi).
+  3. `led_enable` = 0: LED band (setting save par repeater restart, isi liye restart ke baad lagu).
+  4. Normal: upstream nahi = SOLID; upstream hai magar internet nahi = slow blink (500 ms); upstream aur internet = bohat tez blink (100 ms).
+- Internet check: upstream connected ho to har 10 sec (ghalat ho to har 5 sec) `tcp_probe` 1.1.1.1:443 phir 8.8.8.8:443; 2 baar fail = internet nahi. LED off ho to probe bhi nahi. Limit: in do IP par port 443 band ho to LED slow rahegi chahe clients ko internet mile. Probe ~200 byte; mobile-data upstream par roz ~2 MB tak.
+- Internet band hone ke baad LED slow hone mein 10-25 sec lag sakte hain.
 
 ---
 
-## 19. UPSTREAM PASSWORDS ADMIN PAGE MEIN BHARE - code badla, device test BAQI
-- Maqsad (Sarfraz): naya upstream add karte waqt purane networks ke password dobara na likhne parein. Sarfraz ne security ka masla nahi kaha (admin credentials tight).
-- main.c: wifi_pw_json() (hist_json se pehle), /api/status?wifi=1 par sta_pws[5] (slot 1-5 ke saved password, admin login zaroori). admin.html: pehli status fetch mein wifi=1, password fields bhar dete hain; description text badla. saveWifi() ka logic wahi.
-- Limit: ab admin page par passwords plain text mein browser tak aate hain (fields dots mein, SHOW se dikhte hain); sirf login ke baad.
-- Unverified: compile aur device test nahi hua.
+## 19. UPSTREAM PASSWORDS ADMIN PAGE MEIN BHARE (builds 155 + 156) - code badla, device test BAQI
+- Maqsad (Sarfraz): naya upstream add karte waqt purane networks ke password dobara na likhne parein.
+- Code se dekha: server ka `/api/wifi` pehle se "khali password = purana rahe" manta tha aur `saveWifi()` password sirf tab bhejta hai jab typed ho ya SSID badli ho. Sarfraz ko dobara likhne ki wajah mujhe poori tarah samajh nahi aayi (unverified). Fix phir bhi yeh: fields mein saved passwords bhar do.
+- `main.c`: `wifi_pw_json()` (hist_json se pehle), `/api/status?wifi=1` par `sta_pws[5]` (admin login zaroori). `admin.html`: pehli status fetch mein `wifi=1`, password fields bharte hain; description text badla. `saveWifi()` logic wahi.
+- Limit: passwords plain text mein browser tak aate hain (dots, SHOW se saaf), sirf login ke baad. Sarfraz ne security ka masla nahi kaha.
+- Build-155 mein sirf `main.c` gaya (script bug), `admin.html` build-156 mein.
 
 ---
 
-## 20. BLUE LED: INTERNET HONE PAR BOHAT TEZ BLINK - code badla, device test BAQI
-- Maqsad (Sarfraz): upstream mein internet ho to blue LED bohat tez blink kare.
-- main.c: inet_check_task (stack 3072, prio 2): upstream connected ho to har 10 sec (internet nahi ho to har 5 sec) tcp_probe 1.1.1.1:443 phir 8.8.8.8:443; 2 baar fail = s_inet_ok false.
-- Blue LED ab: solid = AP chal raha, upstream nahi; slow blink (500 ms) = upstream hai, internet nahi; bohat tez blink (100 ms) = upstream aur internet theek.
-- Limit: agar upstream in do IP par port 443 block kare to LED slow rahegi, chahe clients ko internet mil raha ho. Probe bohat chhota (~200 byte) hai, magar mobile-data upstream par roz ~2 MB tak ho sakta hai.
-- Unverified: compile aur device test nahi hua.
+## 20. UPSTREAM SETUP MODE (signal meter) (build-159) - code badla, device test BAQI
+- Maqsad (Sarfraz): repeater ko upstream ke range mein rakhte waqt dBm ke hisaab se blue LED: mazboot signal = tez blink, weak = slow, bohat door = band. "Calculation perfect ho taake bharosa kar saken".
+- Mode: admin > Upstream WiFi section mein "Upstream Setup Mode" button (`POST /api/sigmode {on}`), sirf RAM mein, restart par OFF, `led_enable` off ho tab bhi chalta hai. Admin page live dBm, level aur naam dikhata hai (mode ON mein status har 1 sec).
+- LED: upstream nahi = SOLID; level 0 (< -80 dBm) = band; level 1..5 ka half-period 1200 / 700 / 400 / 200 / 100 ms (`SIG_HALF_TICKS[6] = {0,12,7,4,2,1}` ticks x 100 ms).
+- Levels (average dBm): 5 >= -50 | 4 >= -60 | 3 >= -67 | 2 >= -70 | 1 >= -80 | 0 < -80. Hadein -67/-70/-80/-90 industry guides (Cisco, NetSpot, MetaGeek; search se confirm); -60 ki taqseem hamari.
+- Hisaab (`sig_level_of`, `sig_mean10`, `sig_hyst_level`): har 500 ms `esp_wifi_sta_get_ap_info` ka rssi; window `SIG_WIN` 10 (5 sec); n>=9 par 2 sab se kam + 2 sab se zyada nikal kar average (n 5..8: 1+1, n<5: seedha); hysteresis +-2 dB; level 1 se 5 tak sab integer (dBm x 10).
+- Sandbox mein gcc unit-test pass (boundaries, trimmed mean, hysteresis, ramp up/down). Assumed noise (sigma 3 dB + 5% deep fades) par simulation: bias 0.0 dB, error ~1 dB RMS, level step par ~4 sec, aik sample se 3000 baar badalta jo ab ~13 baar badalta. Window 6/8/10 aur alag trim try kiye; 10 (2+2 trim) chuna kyunke bias 0.0 dB, error ~1 dB aur level ka uchhalna kam (8 aur 10 mein 3/1 trim kam uchhal deta tha par ~+0.5 se +0.8 dB bias laata tha).
+- Asli ESP32 RSSI ki absolute galati ~+-3-5 dB ho sakti hai (andaza). Pehli baar phone analyzer se muqabla zaroor.
+- Sarfraz ne pucha ke Setup Mode mein repeater ki WiFi band to nahi hogi: code mein sirf RSSI parhta hai (scan/disconnect nahi), restart nahi; device par test baqi.
 
 ---
 
-## 21. STATUS LED ON/OFF SETTING (led_enable) - code badla, device test BAQI
-- Maqsad (Sarfraz): admin page mein indicators on/off ka option; default on; off par indicator kaam na karein.
-- main.c: SETTINGS table mein led_enable (bool, default 1, group network, generic settings page par khud dikhta hai), validate_setting bool list mein shamil. led_status_task shuru mein parhta hai: 0 ho to LED band (factory-reset blink phir bhi chalti hai, s_led_override). inet_check_task bhi 0 par probe nahi karta.
-- Setting save par repeater restart hota hai (settings_post_handler restart_soon), isi liye on/off reboot ke baad lagu hota hai.
-- Unverified: compile aur device test nahi hua.
+## 21. FLASHER (doosra firmware) (build-160) - code badla, device test BAQI
+- Maqsad (Sarfraz): admin page se doosra ESP32 firmware daalna, permanent bhi. Dost ke firmware ka naam maloom nahi; usmein bootloader + partition table + storage files hain.
+- admin.html: naya section `d-flasher` "Flasher (other firmware)" (Advanced mein `d-ota` ke baad, `d-danger` se pehle): aik file chunne ka blank (1.87 MB hadd), mode select Trial/Permanent, Permanent par laal warning + "FLASH" likhna. JS: `flModeChg()`, `flashUpload()`.
+- main.c: `ota_post_handler` mein query `flasher=1&mode=trial|permanent&confirm=FLASH`. Server `confirm=FLASH` khud check karta hai. Naya URI handler nahi.
+- **Trial** (default): normal OTA, rollback on: naya firmware khud valid mark nahi karta, isliye agla reset/power cycle ya crash par bootloader repeater firmware wapas laata hai.
+- **Permanent:** `esp_ota_set_boot_partition(part)` ke baad `esp_ota_mark_app_valid_cancel_rollback()` active otadata entry (ab naya slot) ko VALID karti hai (ESP-IDF v5.2 `esp_ota_ops.c` padha), phir `esp_ota_get_state_partition()` se tasdeeq; na ho to `esp_ota_set_boot_partition(running)` se wapsi aur error "Permanent mode could not be confirmed".
+- Hadein: image <= 0x1E0000 (1.875 MB), sirf app image (`.ota.bin`/`firmware.bin`), full-flash/factory image nahi. Partitions: `nvs 0x9000/0x6000`, `phy_init 0xf000/0x1000`, `otadata 0x10000/0x2000`, `ota_0 0x20000/0x1E0000`, `ota_1 0x200000/0x1E0000` (flash 4MB, `CONFIG_APP_ROLLBACK_ENABLE=y`). Koi storage/LittleFS/spiffs partition nahi, isliye aisa firmware (jo storage mangta ho) is partition table par adhoora chalega.
+- Permanent ke baad repeater firmware par wapsi sirf naye firmware ke apne web-update se ya USB-TTL se. **Bootloader/partition/storage wali files sirf USB-TTL + esptool/Flash Download Tool (PC) se**, section 22. Raw flasher section 8 mein "nahi banega".
+- Unverified: ESP-IDF compile / device test nahi hua; Permanent ka behaviour IDF source se andaza. Pehle Trial.
 
 ---
 
-## 22. UPSTREAM SETUP MODE (signal meter, blue LED) - code badla, device test BAQI
-- Maqsad (Sarfraz): repeater ko upstream ke range mein rakhte waqt dBm ke hisaab se blue LED: mazboot signal = tez blink, weak = slow, bohat door = band.
-- Mode: admin Upstream WiFi section mein button (POST /api/sigmode {on}), sirf RAM mein (restart par OFF), Status LED setting off ho tab bhi chalta hai. /api/status mein sig_mode, sig_level, sig_dbm, sig_now, sig_n.
-- LED: upstream nahi = SOLID; level 0 (< -80 dBm) = band; level 1..5 half-period 1200/700/400/200/100 ms.
-- Levels (averaged dBm): 5 >= -50 | 4 >= -60 | 3 >= -67 | 2 >= -70 | 1 >= -80 | 0 < -80. -67/-70/-80/-90 industry guides (Cisco, NetSpot, MetaGeek) se; -60 ki taqseem hamari.
-- Hisaab: har 500 ms esp_wifi_sta_get_ap_info rssi; window 10 samples (5 sec); n>=9 par 2 sab se kam + 2 sab se zyada nikal kar average (n 5..8: 1+1). Hysteresis +-2 dB. Helper functions (sig_level_of, sig_mean10, sig_hyst_level) gcc se unit-test hui (sandbox).
-- Simulation (assumed noise sigma 3 dB + 5% deep fades): bias 0.0 dB, error ~1 dB RMS, level change step par ~4 sec. Asli device par ESP32 RSSI ki ~+-3-5 dB absolute galati ho sakti hai (antenna/chip), phone ke analyzer se muqabla zaroor karo.
-- Unverified: ESP-IDF compile aur device test nahi hua.
+## 22. HARDWARE KI HALAT (2026-12-21)
+- **Board ka USB kharab:** Sarfraz ke DevKit V1 ko PC aur mobile dono detect nahi karte (kai data cables try). Chip theek hai (WiFi chal raha, OTA update chal raha). Shak USB wale hisse par (CP2102 chip ya micro-USB port) - andaza, board dekha nahi. Bijli usi USB se aa rahi hai.
+- Khatra: firmware kharab ho jaye ya bootloader tootay to bina USB-TTL recovery nahi. Rollback sirf app update ke masle bachata hai. Serial log aur full flash bhi nahi ho sakte.
+- Koi doosra ESP32 board nahi hai. Mashwara: doosra DevKit V1 (spare + Marketplace). Sarfraz ek hafte tak intezar nahi karna chahta tha (CH340 aane mein ~1 hafta, 2026-12-20).
+- **CH340 USB-TTL module** (Daraz, Rs. 340 wala "CH340 USB To Serial TTL Converter Module", peela 3.3V/5V jumper wali tasveer) Sarfraz ne "lock" kiya. Jumper 3.3V par. Rs. 250 wala nahi (jumper nazar nahi aaya), PL2303 cable aur FT232/CP2102 mehnge. Local dukan se usi din bhi mil sakta hai.
+- **CH341A programmer jo Sarfraz ke paas pehle se hai** ("YJ CH341A Mini Programmer V1612", kaala board, ZIF socket + SOP8 clip). Peeche saaf likha hai: header par `1 2 3 TXD RXD GND 5V`, "2-3 = TTL", "1-2 = programming" (chinese). **Jumper 2-3 = USB-TTL mode.** Dusre header par 5V, 3.3V, GND, MISO, MOSI, CS, CLK (SPI, ESP32 ke liye nahi).
+  - Sarfraz ne multimeter se napa: **TXD par 5V** (is board ki mashhoor kami, data lines 5V). ESP32 sirf 3.3V seh sakta hai.
+  - Programmer ka "3.3V" pin sirf bijli ka output hai (USB se regulator), signal level nahi badalta. ESP32 ke 3V3 se mat jodo.
+  - **Hal: voltage divider sirf TXD -> ESP32 RX0 (GPIO3) par:** R1 = 1 kΩ (TXD se beech ke point tak), R2 = 2.2 kΩ (beech ke point se GND), beech ka point ESP32 RX0 se. Dusra jora 2.2 kΩ + 4.7 kΩ ya 4.7 kΩ + 10 kΩ bhi chalta hai. Barabar value (1k+1k) nahi (2.5V). **ESP32 jorne se pehle beech ke point par 3.0-3.5 V check karo**, 4V+ ho to mat jodo.
+  - Taaren: programmer RXD -> ESP32 TX0 (GPIO1) seedha; GND -> GND; programmer ka 5V pin kahin nahi. ESP32 ko bijli apni micro-USB (charger/power bank) se; adapter ke 3.3V se nahi.
+  - Flash: auto-reset nahi, BOOT (GPIO0) dabaye rakho + EN dabao/chhoro. Baud 115200 se shuru (taaren lambi/divider ho to tez speed par error).
+  - Windows par WCH ka **CH341SER** driver chahiye ho sakta hai; Termux se nahi, **PC par**.
+  - Sarfraz ne kaha: resistors ka bandobast 2026-12-21 ko karega; abhi tak programmer kabhi use nahi kiya. Pehla qadam (resistors se pehle, ESP32 ke baghair): jumper 2-3, PC mein lagao, COM port aata hai ya nahi dekho.
+- Flasher kaun sa (Flash Download Tool / esptool / Arduino) Sarfraz istemal karta tha, poochna baqi.
+- **Pehle backup, phir kuch likhna:** `python -m esptool --chip esp32 --port COMx read_flash 0 0x400000 repeater_backup.bin`; wapsi `write_flash 0 repeater_backup.bin`. Repeater ki release mein `full-flash-0x0.bin` bhi hai (workflow `merge_bin`). Backup mein admin password aur upstream WiFi plain text hote hain, share na karo.
+- ESP32 chip ki ROM (UART download mode) flash mein bootloader kharab hone par bhi chalti hai, isliye USB-TTL se soft-brick theek ho sakta hai (ESP32 ke design se maloom, is board par aazmaya nahi), jab tak TX0/RX0 pins theek hon (unverified) aur flash encryption/secure boot eFuse na jala ho (repeater mein nahi). Dost ka firmware flash encryption/secure boot use karta hai ya nahi, poochna baqi.
+- Capacitor trick: EN aur GND ke beech 10 uF (+ EN par) "auto-bootloader" ke liye mashhoor hai, magar USB-TTL (sirf TX/RX/GND) mein DTR/RTS nahi, aur Sarfraz ka board detect hi nahi hota, isliye is board ke liye bekaar. Sarfraz ke paas 50V 10uF, 25V 47uF, 10V 220uF hain (10 uF theek, 220 uF nahi); kisi doosre board par aazmana tha magar doosra board nahi hai.
+- Softsim/eSIM: ESP32 mein cellular modem nahi, SIM seedha nahi lag sakti. 4G upstream ke liye alag module (A7670 / SIM7600, UART PPP) lagana parta, bada kaam, speed wahi ESP32 NAT ki hadd.
 
 ---
 
-## 23. FLASHER (doosra firmware) - code badla, device test BAQI
-- Maqsad (Sarfraz): admin page se doosra ESP32 firmware (app image .bin) daalna, permanent bhi. Board ka USB kharab hai, USB-TTL (CH340) baad mein aayega.
-- Raw 4-blank/offset flasher jaan kar NAHI banaya (bootloader/partition table likhna, chalte code ke neeche se flash mitna, bina USB recovery nahi).
-- admin.html: naya section 'Flasher (other firmware)' (d-flasher). main.c: ota_post_handler mein query POST /api/ota?flasher=1&mode=trial|permanent&confirm=FLASH. Bina query ke purana normal OTA wahi hai.
-- Trial (default): naya firmware chalta hai, rollback on rehta hai: agla reset/power cycle repeater firmware wapas laata hai (naya firmware khud valid mark nahi karta).
-- Permanent: server FLASH confirm maangta hai, set_boot_partition ke baad esp_ota_mark_app_valid_cancel_rollback() naye slot ki active otadata entry ko VALID karta hai (ESP-IDF v5.2 source se padha), phir esp_ota_get_state_partition se tasdeeq; na ho to repeater firmware par wapas aur error.
-- Hadden: image <= 0x1E0000, sirf ota_0/ota_1/nvs/phy_init/otadata partitions, 'factory'/full-flash image nahi. Permanent ke baad wapsi sirf naye firmware ke apne web-update ya USB-TTL se.
-- Unverified: ESP-IDF compile aur device test nahi hua; Permanent ka behaviour IDF source se andaza hai, asli board par pehle Trial se test karna.
+## 23. ETHERNET AUR SPEED (2026-12) - kuch bana NAHI, tajziya aur hardware plan
+- Sarfraz ka maqsad: **Tareeqa 2** = router se cable seedha repeater mein, repeater apni WiFi de (upstream ki signal/range ka masla khatam, radio sirf AP ke liye bachti). Tareeqa 1 (upstream WiFi, device cable se) bhi mumkin; wired speed upstream WiFi par depend.
+- Package: Sarfraz ka 20 Mbps hai; wo 20-50 Mbps wired chahta hai.
+- Hardware: **W5500 SPI Ethernet module** (Daraz "W5500 SPI To Ethernet Module", Rs. 1,548, HanRun RJ45, 25 MHz crystal, listing ki tasveer dekhi). Sarfraz ne kaha "mangwata hun". Mashwara: header par RST, INT, MOSI, MISO, SCLK, SCS, GND, power pins dekho; power 3.3V ya 5V listing se confirm; taaren 10-15 cm; current ~100-150 mA extra.
+- Pin plan (module aane par final): GPIO18 SCLK, 19 MISO, 23 MOSI, 5 CS (strapping pin, boot masla ho to 27), 4 INT, 16 RST. Pehle se istemal: GPIO0 (BOOT), GPIO2 (blue LED). Alternative **LAN8720** (ESP32 ka apna EMAC, tez) mein GPIO0 clock se takrata hai (BOOT button kisi aur pin par le jana parega), zyada taaren.
+- Free GPIO (LED/indicator ke liye): 4, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33. Mat use: 0, 2 (istemal), 5/12/15 (strapping), 6-11 (flash), 34/35/36/39 (sirf input).
+- **Speed ki asal hadein (search se, aur Claude ka andaza):**
+  - W5500 + ESP32 lwIP: practical TCP ~10-15 Mbps; ESP32-S3 test mein lwIP ke saath ~9.22 Mbps aur doosri taraf ~1.52 Mbps (W5500 ka hardware TOE 34.8 Mbps, par NAT mein kaam nahi aata).
+  - ESP32 WiFi apni TCP throughput: Espressif lab mein takreeban 20 Mbps (UDP ~30); shielded box mein 65-85.
+  - ESP32 NAT router project: umeed 5-15 Mbps, unka apna test ~14-16 Mbps (WiFi se WiFi).
+  - Wired ESP32 (apna EMAC) raw ~63-64 Mbps, magar NAT/WiFi hadd phir bhi.
+  - Natija: ESP32 repeater se 20-50 Mbps ki guarantee nahi; 20 Mbps bhi pakka nahi; W5500 par 10-15 Mbps ki umeed. Ethernet WiFi-side ki hadd (~20 Mbps) nahi badalta. **Ye sab andaze/search hain; Sarfraz ke device par napa nahi gaya.**
+- Agar poori speed chahiye to ESP32 nahi: OpenWrt ke qabil router (MT7628/MT7621) AP/Client mode, ya dual-band router/adapter jo Client/Bridge mode kare; us par ESP32 firmware (admin, failover, LED) nahi chalta. Sarfraz ne kaha "ESP32 wala repeater hi chahiye".
+- **Firmware ka plan (jab hardware aaye, chhote qadmon mein):** (1) Ethernet driver + DHCP; (2) NAPT ko Ethernet upstream se jorna; (3) priority: cable lagi ho to Ethernet pehle, warna WiFi upstreams (failover wahi); (4) LED/status/admin par Ethernet ki halat; Setup Mode cable par laagu nahi. Naya URI handler lage to `max_uri_handlers` (36) check; abhi 35 istemal.
+- Pehle yeh napo: phone par router ke paas wali WiFi ki speed aur repeater ki WiFi ki speed (test 13); agar repeater pehle hi ~10 Mbps hai to Ethernet behtar nahi karega.
+
+---
+
+## 24. MARKETPLACE PAR FIRMWARE BECHNA (2026-12)
+- Sarfraz firmware Facebook Marketplace par bechna chahta hai. Description (chhoti, saaf; sirf wo features jo device par kaam kar chuke ya Sarfraz ne confirm kiye) niche. Speed ki line 10-15 Mbps Claude ka andaza hai, Sarfraz ke device par napi nahi gayi; bechne se pehle napo.
+- Repo public hai (koi bhi code free utha sakta hai); qeemat "ready flashed device + flash mein madad + support" ki hai, license ka sochna. Default login `Sarfraz` / `admin` khareedar ko pehli baar badalne ko kaho.
+- Hardware jo khareedar ko chahiye: ESP32 DevKit V1 (4 MB). Flash karne mein madad ke liye USB-TTL/PC ka soch lo.
+
+```
+ESP32 WiFi Repeater Firmware (Ready to Flash)
+
+ESP32 DevKit V1 ko smart WiFi repeater banayein, phone se chalne wale admin panel ke saath.
+
+Khaas features:
+- 5 upstream WiFi save karein, aik band ho to khud doosre par chala jata hai
+- Blue LED indicator: WiFi on = solid, upstream connected = slow blink, internet chal raha = tez blink (admin se on/off)
+- Upstream Setup Mode: LED signal ki quwwat batati hai, taake repeater ki sahi jagah mil sake
+- Connected devices ki list (naam, brand, signal, istemal) aur kisi ko bhi disconnect karne ka option
+- Whitelist aur schedule, website block list
+- Online update aur backup/restore settings
+- Aik click diagnosis, speed/ping tools
+- Factory reset (BOOT button), auto restart, failed login record
+
+Zaroorat: ESP32 DevKit V1 (4MB)
+Speed: takreeban 10-15 Mbps
+Flash karne mein madad aur support milega.
+```
+
+---
+
+## 25. IDEAS AUR MASHWARE (bane nahi)
+- **Indicator LEDs (alag hardware, free GPIO par, 220-330 ohm resistor ke saath):** green = internet theek; yellow = backup upstream par; red = battery kam. Sab se kaam ka: internet LED. Buzzer (upstream gum / battery kam) optional, tang kar sakta hai. Aik hi LED ke blink ke alag andaz bhi bata sakte hain.
+- **Battery low indicator (section 13 ka hal):** battery (+) se 100k+100k divider, beech ka point ADC pin (GPIO32/33/34/35) par, voltage ~3.5V se neeche to LED blink / login page par warning. Divider ke bagair battery voltage seedha ESP32 pin par mat lagao (chip kharab). Sarfraz ne abhi hardware nahi lagaya.
+- Red power LED se indication mumkin nahi (GPIO se nahi juri).
+- Upstream WiFi chal raha ho par internet band ho to failover nahi hota; internet check (section 18 ka `s_inet_ok`) failover trigger bana sakta hai (Sarfraz ne nahi manga).
+- Failover ke baad naye channel par repeater ki WiFi channel badalti hai, phones ko dobara judna parta hai (APSTA ki hadd).
