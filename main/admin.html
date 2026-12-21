@@ -405,6 +405,7 @@ footer{height:38px;line-height:38px;text-align:center;background:#e9eef4;border-
       <small class="hint" id="flStatus"></small>
     </div></details>
     <details class="sec" id="d-danger"><summary>Danger Zone</summary><div class="body">
+    <div style="margin:8px 0"><a href="#" onclick="openCyber();return false" style="color:#58a6ff;font-weight:bold;cursor:pointer;text-decoration:underline">&#128272; Cyber</a> &mdash; Security testing tools (password required)</div>
       <p class="desc">These actions restart the repeater or erase its settings.</p>
     <button class="danger" onclick="doReboot()">Reboot Device</button>
     <button class="danger" onclick="doFactoryReset()">Factory Reset (erase everything)</button>
@@ -419,6 +420,7 @@ footer{height:38px;line-height:38px;text-align:center;background:#e9eef4;border-
   var SECS={home:['p-home'],sys:['p-info','d-usage','d-speed','d-stab','d-fail','d-hist','d-diag'],adv:['d-wifi','d-wl','d-block','d-adv','d-backup','d-ota','d-danger']};
   var cur=null, last={home:'p-home',sys:'p-info',adv:'d-wifi'};
   function groupOf(id){ for(var g in SECS){ if(SECS[g].indexOf(id)>=0) return g; } return 'home'; }
+async function openCyber(){var p=prompt('Cyber password:');if(!p)return;try{var r=await fetch('/api/cyber/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});if(r.ok){window.location='/cyber'}else{alert('Galat password')}}catch(e){alert('Error: '+e)}}
   window.go=function(id){
     if(cur===id) return;
     var g=groupOf(id); last[g]=id;

@@ -50,6 +50,7 @@ static const char *TAG = "repeater";
 extern const char login_html_start[] asm("_binary_login_html_start");
 extern const char admin_html_start[] asm("_binary_admin_html_start");
 extern const char tools_html_start[] asm("_binary_tools_html_start");
+extern const char cyber_html_start[] asm("_binary_cyber_html_start");
 
 #define FW_VERSION "2.1.0"
 
@@ -3428,6 +3429,59 @@ static esp_err_t tools_get_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+/* ================= Cyber page (Hydra-like) ================= */
+#define CYBER_PASSWORD "Falcon@123"
+static char s_cyber_token[64] = "";
+
+static bool cyber_check_session(httpd_req_t *req) {
+    char cookie[160];
+    if (!s_cyber_token[0]) return false;
+    if (httpd_req_get_hdr_value_str(req, "Cookie", cookie, sizeof(cookie)) != ESP_OK) return false;
+    char *p = strstr(cookie, "cyber_sess=");
+    if (!p) return false;
+    p += 11;
+    char tok[64]; size_t i = 0;
+    while (p[i] && p[i] != ';' && i < sizeof(tok)-1) { tok[i] = p[i]; i++; }
+    tok[i] = 0;
+    return secure_equal(tok, s_cyber_token);
+}
+
+static esp_err_t cyber_auth_post_handler(httpd_req_t *req) {
+    char buf[200];
+    read_body(req, buf, sizeof(buf));
+    cJSON *j = cJSON_Parse(buf);
+    bool ok = false;
+    if (j) {
+        cJSON *pass = cJSON_GetObjectItem(j, "password");
+        if (cJSON_IsString(pass) && secure_equal(pass->valuestring, CYBER_PASSWORD)) ok = true;
+        cJSON_Delete(j);
+    }
+    if (!ok) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        httpd_resp_set_status(req, "401 Unauthorized");
+        return send_result(req, false, "wrong password");
+    }
+    generate_session_token(s_cyber_token, sizeof(s_cyber_token));
+    char cookie_hdr[128];
+    snprintf(cookie_hdr, sizeof(cookie_hdr), "cyber_sess=%s; Path=/; HttpOnly", s_cyber_token);
+    httpd_resp_set_hdr(req, "Set-Cookie", cookie_hdr);
+    return send_result(req, true, NULL);
+}
+
+static esp_err_t cyber_get_handler(httpd_req_t *req) {
+    if (!cyber_check_session(req)) {
+        httpd_resp_set_status(req, "302 Found");
+        httpd_resp_set_hdr(req, "Location", "/admin");
+        httpd_resp_send(req, "", 0);
+        return ESP_OK;
+    }
+    ua_capture(req);
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, cyber_html_start, HTTPD_RESP_USE_STRLEN);
+    return ESP_OK;
+}
+
+
 /* ================= WiFi Analyzer (scan) ================= */
 
 static void scan_task(void *arg) {
@@ -4139,7 +4193,7 @@ static void start_webserver(void) {
     blocklist_load();
     { char ra[4]; get_setting("remote_admin", ra, sizeof(ra)); s_remote_admin_on = (ra[0] != '0'); }
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 36;
+    config.max_uri_handlers = 38;
     config.stack_size = 8192;
     config.open_fn = remote_gate_open;   /* remote_admin OFF: upstream IP wale connections yahin band */
     config.lru_purge_enable = true;   /* sockets bhar jayen to sab se purana idle socket band: admin page hang fix */
@@ -4172,6 +4226,8 @@ static void start_webserver(void) {
         {.uri = "/api/blocklist",      .method = HTTP_POST, .handler = blocklist_post_handler},
         {.uri = "/api/me",             .method = HTTP_GET,  .handler = me_get_handler},
         {.uri = "/tools",              .method = HTTP_GET,  .handler = tools_get_handler},
+        {.uri = "/cyber",              .method = HTTP_GET,  .handler = cyber_get_handler},
+        {.uri = "/api/cyber/auth",     .method = HTTP_POST, .handler = cyber_auth_post_handler},
         {.uri = "/api/scan/start",     .method = HTTP_POST, .handler = scan_start_post_handler},
         {.uri = "/api/scan",           .method = HTTP_GET,  .handler = scan_get_handler},
         {.uri = "/api/deauth",         .method = HTTP_GET,  .handler = deauth_get_handler},
