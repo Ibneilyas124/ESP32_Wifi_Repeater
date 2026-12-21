@@ -3580,13 +3580,10 @@ static esp_err_t cyber_get_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
-/* forward declarations (yeh functions file mein baad mein hain) */
+/* forward declarations */
+static void scan_task(void *arg);
 static esp_err_t scan_get_handler(httpd_req_t *req);
 static esp_err_t deauth_get_handler(httpd_req_t *req);
-
-static void mac_fmt(const uint8_t *m, char *out) {
-    snprintf(out, 18, "%02X:%02X:%02X:%02X:%02X:%02X", m[0],m[1],m[2],m[3],m[4],m[5]);
-}
 
 static bool cyber_session_ok(httpd_req_t *req) {
     if (check_session(req)) return true;
