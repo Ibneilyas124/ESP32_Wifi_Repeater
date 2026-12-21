@@ -1394,6 +1394,8 @@ static esp_err_t sta_rx_counter(void *buffer, uint16_t len, void *eb) {
 /* ---- Deauth / disassoc monitor: passive promiscuous management-frame sniff.
  * Adds counters only, never transmits anything itself. */
 
+static int eapol_classify(const uint8_t *f, uint16_t len, uint8_t *pmkid_out, uint8_t bssid_out[6], uint8_t sta_out[6]);
+
 static void wifi_sniffer_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
     wifi_promiscuous_pkt_t *pkt = (wifi_promiscuous_pkt_t *)buf;
     if (pkt->rx_ctrl.sig_len < 24) return;
@@ -1408,7 +1410,17 @@ static void wifi_sniffer_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
         if (subtype & 0x08) off += 2;
         int limit = off + 24; if (limit > (int)pkt->rx_ctrl.sig_len - 2) limit = (int)pkt->rx_ctrl.sig_len - 2;
         for (int i = off; i < limit; i++) {
-            if (p[i] == 0x88 && p[i+1] == 0x8e) { cap_record(p, pkt->rx_ctrl.sig_len, pkt->rx_ctrl.rssi); break; }
+            if (p[i] == 0x88 && p[i+1] == 0x8e) {
+                cap_record(p, pkt->rx_ctrl.sig_len, pkt->rx_ctrl.rssi);
+                uint8_t pmk[16]; uint8_t b[6], st[6];
+                int c = eapol_classify(p, pkt->rx_ctrl.sig_len, pmk, b, st);
+                if (c == 1) s_cap_m1++;
+                else if (c == 2) s_cap_m2++;
+                else if (c == 3) s_cap_m3++;
+                else if (c == 4) s_cap_m4++;
+                else if (c == 5) { s_cap_m1++; s_cap_pmkid++; }
+                break;
+            }
         }
         return;
     }
